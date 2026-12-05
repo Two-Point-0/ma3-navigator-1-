@@ -9,7 +9,7 @@ import { removeLineLayer, removePointLayer, setLineLayer, setPointLayer } from "
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { flightArc } from "@/lib/arc";
 import { animateRoute } from "@/lib/routeAnim";
-import { sightsAlongPath } from "@/data/sights";
+import { sightsAlongPath, SIGHTS } from "@/data/sights";
 import { SGR_FALLBACK } from "@/data/sgrFallback";
 import { useLocation } from "wouter";
 
@@ -96,6 +96,17 @@ export default function FlyPage() {
   const [sgrLoading, setSgrLoading] = useState(false);
   const [sgrError, setSgrError] = useState("");
   const [touristDestination, setTouristDestination] = useState<{ name: string; lat: number; lon: number } | null>(null);
+  const destinationSight = useMemo(() => {
+    if (!touristDestination) return null;
+    const km = (sight: (typeof SIGHTS)[number]) => {
+      const toRad = (value: number) => value * Math.PI / 180;
+      const dLat = toRad(sight.lat - touristDestination.lat), dLon = toRad(sight.lon - touristDestination.lon);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(touristDestination.lat)) * Math.cos(toRad(sight.lat)) * Math.sin(dLon / 2) ** 2;
+      return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    };
+    const nearest = [...SIGHTS].sort((a, b) => km(a) - km(b))[0] ?? null;
+    return nearest && km(nearest) <= 120 ? nearest : null;
+  }, [touristDestination]);
 
   useEffect(() => {
     const raw = sessionStorage.getItem("ma3_fly_destination");
@@ -173,11 +184,11 @@ export default function FlyPage() {
     removePointLayer(map, "fly-tourist-destination");
     const geometry = tab === "sgr" ? sgrRoute?.geometry : selectedFlight?.geometry;
     const lines = tab === "sgr" ? railSegment(geometry, selectedSgrOrigin, selectedSgrDestination) : geometryLines(geometry).filter(line => line.length > 1);
-    // Flights: a curved great-circle arc between the two airports. Trains: the real track, never curved.
-    const paths: Coordinate[][] = tab === "sgr" ? lines : lines.map(line => flightArc(line[0], line[line.length - 1]));
-    // Slow and calm: about 20 seconds for a flight, 28 for a train. Sights near the line pop up as the vehicle passes them.
+    // Domestic flights follow their supplied route geometry; international flights use a great-circle arc. Trains follow track geometry.
+    const paths: Coordinate[][] = tab === "sgr" || tab === "domestic" ? lines : lines.map(line => flightArc(line[0], line[line.length - 1]));
+    // A slower route preview lets travellers notice each attraction as the marker reaches it.
     const stops = paths.map((path, index) => animateRoute(map, `fly-anim-${index}`, path, {
-      color: tab === "sgr" ? "#d97706" : "#16a34a", kind: tab === "sgr" ? "train" : "plane", seconds: tab === "sgr" ? 28 : 20,
+      color: tab === "sgr" ? "#d97706" : "#16a34a", kind: tab === "sgr" ? "train" : "plane", seconds: tab === "sgr" ? 42 : tab === "domestic" ? 55 : 30,
       sights: sightsAlongPath(path, tab === "sgr" ? 25 : 45, 5).map(item => ({ ...item, onOpen: sight => setLocation(`/explore?sight=${encodeURIComponent(sight.id)}`) })),
     }));
     if (tab !== "sgr" && lines.length) {
@@ -216,6 +227,7 @@ export default function FlyPage() {
         {tab !== "sgr" && <>
           <p style={{ color: "var(--muted2)", fontSize: ".61rem", lineHeight: 1.45, margin: "2px 0 10px" }}>Pick two airports and a date. Tap a result to see its route.</p>
           {touristDestination && <p className="ios-glass" style={{ padding: 8, marginBottom: 8, color: "var(--muted2)", fontSize: ".59rem" }}><MapPin size={12} style={{ color: "var(--stop)", verticalAlign: "-2px" }} /> Explore destination pinned: {touristDestination.name}. Select the nearest available airport; this pin marks the place, not an airport.</p>}
+          {touristDestination && destinationSight && <div className="card" style={{ padding: 10, marginBottom: 8 }}><p className="sec-label">Explore near your destination</p><p style={{ fontSize: ".66rem", margin: "5px 0", color: "var(--white)" }}>{destinationSight.name} · {destinationSight.kind}</p><button className="btn btn-ready" style={{ width: "100%", justifyContent: "center" }} onClick={() => setLocation(`/explore?sight=${encodeURIComponent(destinationSight.id)}`)}><MapPin size={13} /> View attraction and nearby places</button><small style={{ display: "block", color: "var(--muted2)", marginTop: 5 }}>Nearest listed attraction; check its location and onward transport before booking.</small></div>}
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
             <label>From<input data-page-search className="finput" list="fly-airports" placeholder="Search airport…" value={origin} onChange={event => setOrigin(event.target.value)} /></label>
             <label>To<input className="finput" list="fly-airports" placeholder="Search airport…" value={destination} onChange={event => setDestination(event.target.value)} /></label>

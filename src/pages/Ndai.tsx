@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import maplibregl from "maplibre-gl";
 import MapLibreView, { MapLibreHandle } from "@/components/MapLibreView";
 import DemoRidersLayer from "@/components/DemoRidersLayer";
+import { removeLineLayer, removePointLayer, setLineLayer, setPointLayer } from "@/lib/mapLayers";
 import PlacePicker from "@/components/PlacePicker";
 import PageTabs from "@/components/PageTabs";
 import LocalPanel from "@/components/LocalPanel";
@@ -64,6 +65,15 @@ function estimateFuelCost(distanceKm: number) {
 
 function passengerFuelShare(distanceKm: number, passengerCount: number) {
   return Math.ceil(estimateFuelCost(distanceKm) / (passengerCount + 1));
+}
+
+/** Stable, clearly-labelled Nairobi sketch route for the interactive prototype. */
+function demoRoute(from: string, to: string): [number, number][] {
+  const seed = (value: string) => [...value.toLowerCase()].reduce((n, char) => (n * 31 + char.charCodeAt(0)) >>> 0, 7);
+  const a = seed(from), b = seed(to);
+  const start: [number, number] = [-1.32 + (a % 600) / 10000, 36.75 + (a % 850) / 10000];
+  const end: [number, number] = [-1.32 + (b % 600) / 10000, 36.75 + (b % 850) / 10000];
+  return [start, [(start[0] + end[0]) / 2 + 0.008, (start[1] + end[1]) / 2 - 0.006], end];
 }
 interface CarpoolOffer {
   id: string;
@@ -121,6 +131,7 @@ export default function NdaiPage() {
   const [pickup, setPickup]   = useState(() => startParams.get("pickup") ?? "");
   const [dest, setDest]       = useState(() => startParams.get("dest") ?? "");
   const [driver, setDriver]   = useState<typeof DRIVERS[0] | null>(null);
+  const [demoPath, setDemoPath] = useState<[number, number][] | null>(null);
   const { pay } = useWallet();
   const mapRef = useRef<MapLibreHandle>(null);
   const mapInst = useRef<maplibregl.Map | null>(null);
@@ -150,6 +161,17 @@ export default function NdaiPage() {
   const estimatedOfferShare = passengerFuelShare(offerDistance, offerSeats);
   const { items: shopItems, selectedBranch: shopBranch } = useShoppingBasket();
 
+  useEffect(() => {
+    if (!mapReady) return;
+    removeLineLayer(mapReady, "ndai-demo-route"); removePointLayer(mapReady, "ndai-demo-route-points");
+    if (!demoPath?.length) return;
+    setLineLayer(mapReady, "ndai-demo-route", demoPath, "#d97706", 5, .95, true);
+    const destination = demoPath[demoPath.length - 1];
+    setPointLayer(mapReady, "ndai-demo-route-points", [{ id: "start", lat: demoPath[0][0], lon: demoPath[0][1], color: "#16a34a", radius: 8 }, { id: "destination", lat: destination[0], lon: destination[1], color: "#dc2626", radius: 8 }], 9);
+    mapReady.fitBounds([[Math.min(...demoPath.map(point => point[1])), Math.min(...demoPath.map(point => point[0]))], [Math.max(...demoPath.map(point => point[1])), Math.max(...demoPath.map(point => point[0]))]], { padding: { top: 90, left: 30, right: 30, bottom: Math.min(window.innerHeight * .56, 470) }, maxZoom: 14, duration: 850 });
+    return () => { removeLineLayer(mapReady, "ndai-demo-route"); removePointLayer(mapReady, "ndai-demo-route-points"); };
+  }, [mapReady, demoPath]);
+
   // Arriving from the Market checkout: open the delivery tab, or start a ride to the store.
   useEffect(() => {
     try {
@@ -172,25 +194,39 @@ export default function NdaiPage() {
 
   const handleSearch = () => {
     if (!pickup || !dest) { toast("Enter pickup and destination"); return; }
+    setDemoPath(demoRoute(pickup, dest));
     setStage("searching");
     setTimeout(() => setStage("drivers"), 1800);
   };
 
   const handleBook = (d: typeof DRIVERS[0]) => {
-    if (APP_MODE.demo || !APP_MODE.realPayments || !APP_MODE.liveTransport) { toast(PROTOTYPE_NOTICE); return; }
+    if (APP_MODE.demo || !APP_MODE.realPayments || !APP_MODE.liveTransport) {
+      setDriver(d); setStage("booked"); setDemoPath(demoRoute(pickup, dest));
+      toast.success("Practice booking confirmed. No real driver was contacted and no payment was taken."); return;
+    }
     if (!pay(fare)) { toast("Insufficient wallet balance — top up in Profile"); return; }
     setDriver(d);
     setStage("booked");
     toast(`${d.name} is on the way`);
   };
 
-  const handleCancel = () => { setStage("idle"); setDriver(null); setPickup(""); setDest(""); };
+  const handleCancel = () => { setStage("idle"); setDriver(null); setPickup(""); setDest(""); setDemoPath(null); };
 
   const bookCarpool = (offer: CarpoolOffer) => {
-    if (APP_MODE.demo || !APP_MODE.realPayments || !APP_MODE.liveTransport) { toast(PROTOTYPE_NOTICE); return; }
+    if (APP_MODE.demo || !APP_MODE.realPayments || !APP_MODE.liveTransport) {
+      setBookedCarpool(offer); setDemoPath(demoRoute(offer.fromArea, offer.toArea));
+      toast.success("Practice seat reserved. No payment was taken."); return;
+    }
     if (!pay(offer.contribution)) { toast("Insufficient wallet balance — top up in Profile"); return; }
     setBookedCarpool(offer);
+    setDemoPath(demoRoute(offer.fromArea, offer.toArea));
     toast(`Seat reserved with ${offer.driverName} — KES ${offer.contribution} cost-share paid`);
+  };
+
+  const compareByMa3 = (from: string, to: string) => {
+    const path = demoRoute(from, to), point = path[path.length - 1];
+    sessionStorage.setItem("ma3_destination", JSON.stringify({ name: to, lat: point[0], lon: point[1] }));
+    window.location.assign("/ma3");
   };
 
   const postOffer = () => {
@@ -279,6 +315,7 @@ export default function NdaiPage() {
                   Find
                 </button>
               </div>
+              {dest && <button className="btn btn-ghost" style={{ width: "100%", justifyContent: "center", padding: 8, fontSize: ".64rem" }} onClick={() => compareByMa3(pickup || "Nairobi", dest)}><Navigation size={12} /> Compare this destination by Ma3</button>}
             </div>
 
             <AnimatePresence>
@@ -341,7 +378,8 @@ export default function NdaiPage() {
                 <CheckCircle size={42} style={{ color: "var(--go)", margin: "0 auto 8px" }} />
               </motion.div>
               <p style={{ fontFamily: "var(--font-display)", fontSize: "1.1rem", fontWeight: 900, color: "var(--go)" }}>Driver On The Way</p>
-              <p style={{ fontSize: ".7rem", color: "var(--muted2)", marginTop: 3 }}>ETA ~{driver.eta} min · KES {fare} paid ✓</p>
+              <p style={{ fontSize: ".7rem", color: "var(--muted2)", marginTop: 3 }}>ETA ~{driver.eta} min · KES {fare} estimate</p>
+              {(APP_MODE.demo || !APP_MODE.realPayments || !APP_MODE.liveTransport) && <p style={{ fontSize: ".62rem", color: "var(--ready)", marginTop: 4 }}>Practice booking · no driver contacted · no payment taken</p>}
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", borderRadius: 16, background: "var(--glass)", border: "1px solid var(--border2)", marginBottom: 14 }}>
               <div style={{ width: 52, height: 52, borderRadius: 16, background: "rgba(217,119,6,.16)", border: "1.5px solid rgba(217,119,6,.35)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.6rem", flexShrink: 0 }}>
@@ -368,6 +406,7 @@ export default function NdaiPage() {
               <motion.div initial={{ width: "0%" }} animate={{ width: "65%" }} transition={{ duration: 2, ease: "easeInOut" }}
                 style={{ height: "100%", borderRadius: 99, background: "linear-gradient(90deg, var(--ready), var(--go))" }} />
             </div>
+            <button className="btn btn-ghost" style={{ width: "100%", justifyContent: "center", marginBottom: 8 }} onClick={() => compareByMa3(pickup || "Nairobi", dest)}><Navigation size={13} /> Compare this trip by Ma3</button>
             <button onClick={handleCancel}
               style={{ width: "100%", padding: 12, borderRadius: 12, background: "rgba(220,38,38,.1)", border: "1px solid rgba(220,38,38,.3)", color: "var(--stop)", fontFamily: "var(--font)", fontWeight: 700, fontSize: ".8rem", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
               <X size={14} /> Cancel Ride
@@ -484,8 +523,9 @@ export default function NdaiPage() {
               <CheckCircle size={40} style={{ color: "var(--go)", margin: "0 auto 8px" }} />
               <p style={{ fontFamily: "var(--font-display)", fontSize: "1rem", fontWeight: 900, color: "var(--go)" }}>Seat Reserved</p>
               <p style={{ fontSize: ".68rem", color: "var(--muted2)", marginTop: 3 }}>
-                {bookedCarpool.driverName} · {bookedCarpool.departTime} · KES {bookedCarpool.contribution} paid
+                {bookedCarpool.driverName} · {bookedCarpool.departTime} · KES {bookedCarpool.contribution} estimated share
               </p>
+              {(APP_MODE.demo || !APP_MODE.realPayments || !APP_MODE.liveTransport) && <p style={{ fontSize: ".62rem", color: "var(--ready)", marginTop: 5 }}>Practice reservation · no payment taken</p>}
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", borderRadius: 14, background: "var(--glass)", border: "1px solid var(--border2)", marginBottom: 12 }}>
                     <bookedCarpool.Icon size={24} style={{ color: "var(--ready)" }} />
@@ -497,6 +537,7 @@ export default function NdaiPage() {
                 <Phone size={14} style={{ color: "var(--go)" }} />
               </button>
             </div>
+            <button className="btn btn-ghost" style={{ width: "100%", justifyContent: "center", marginBottom: 9 }} onClick={() => compareByMa3(bookedCarpool.fromArea, bookedCarpool.toArea)}><Navigation size={13} /> Compare this commute by Ma3</button>
             <button onClick={() => setBookedCarpool(null)}
               style={{ width: "100%", padding: 11, borderRadius: 12, background: "rgba(220,38,38,.1)", border: "1px solid rgba(220,38,38,.3)", color: "var(--stop)", fontWeight: 700, fontSize: ".78rem", cursor: "pointer" }}>
               Cancel Reservation

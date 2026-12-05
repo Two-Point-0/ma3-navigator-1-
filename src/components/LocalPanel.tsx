@@ -3,7 +3,7 @@ import { hideSheets, showSheets } from "@/lib/useSheet";
 import { Link, useLocation } from "wouter";
 import maplibregl from "maplibre-gl";
 import { toast } from "sonner";
-import { ArrowLeft, Bus, Car, Check, ImagePlus, LocateFixed, MapPin, MessageCircle, Navigation, Phone, Pencil, PlusCircle, Search, Store, Trash2, X } from "lucide-react";
+import { ArrowLeft, Bus, Car, Check, ImagePlus, LocateFixed, MapPin, MessageCircle, Navigation, Phone, Pencil, PlusCircle, Search, Sparkles, Store, Trash2, X } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { useAuthContext } from "@/context/AuthContext";
 import { APP_MODE } from "@/lib/appMode";
@@ -94,6 +94,7 @@ function LocalPanelInner({ map, userLocation, requestLocation, fixedCategory, se
 
   // ---- register ----
   const [mine, setMine] = useState<Business[]>([]);
+  const [pointBalance, setPointBalance] = useState<number | null>(null);
   const loadMine = async () => {
     if (!supabase || !signedIn) return;
     let query = supabase.from("local_businesses").select("*").order("created_at", { ascending: false });
@@ -165,6 +166,17 @@ function LocalPanelInner({ map, userLocation, requestLocation, fixedCategory, se
     if (error) return void toast.error(error.message);
     toast.success(`${item.name} is live for 30 days (demo payment).`); void loadMine();
   };
+  const activateWithPoints = async (item: Business) => {
+    if (!supabase) return;
+    const { data, error } = await supabase.rpc("activate_local_business_with_points", { p_id: item.id });
+    if (error) return void toast.error(error.message);
+    setPointBalance(Number(data));
+    toast.success(`${item.name} is live for 30 days using Route King points.`); void loadMine();
+  };
+  useEffect(() => {
+    if (mode !== "mine" || !supabase || !signedIn) return;
+    void supabase.rpc("my_spendable_points").then(({ data, error }) => { if (!error && data != null) setPointBalance(Number(data)); });
+  }, [mode, signedIn]);
   const remove = async (item: Business) => {
     if (!window.confirm(`Delete ${item.name}?`)) return;
     const { error } = await supabase!.from("local_businesses").delete().eq("id", item.id);
@@ -187,7 +199,7 @@ function LocalPanelInner({ map, userLocation, requestLocation, fixedCategory, se
   // ---- choose ----
   if (mode === "choose") return <div style={{ display: "grid", gap: 9 }}>
     <button className="card" style={{ padding: 14, textAlign: "left", color: "var(--white)", cursor: "pointer", display: "flex", gap: 12, alignItems: "center" }} onClick={() => setMode("shop")}>
-      <Search size={22} style={{ color: "var(--ready)" }} /><span><b style={{ display: "block", fontSize: ".8rem" }}>Shop</b><small style={{ color: "var(--muted2)" }}>Find mama mboga, salons, mechanics and more near you</small></span></button>
+      <Search size={22} style={{ color: "var(--ready)" }} /><span><b style={{ display: "block", fontSize: ".8rem" }}>{fixedCategory === "tours" ? "Find a tour experience" : "Shop"}</b><small style={{ color: "var(--muted2)" }}>{fixedCategory === "tours" ? "Search tours, guides, lodges and visitor activities" : "Find local traders and services near you"}</small></span></button>
     <button className="card" style={{ padding: 14, textAlign: "left", color: "var(--white)", cursor: "pointer", display: "flex", gap: 12, alignItems: "center" }} onClick={() => setMode("register")}>
       <Store size={22} style={{ color: "var(--go)" }} /><span><b style={{ display: "block", fontSize: ".8rem" }}>Register your business</b><small style={{ color: "var(--muted2)" }}>Pin it on the map with photos and a one-page listing. You can register more than one.</small></span></button>
     {signedIn && <button className="btn btn-ghost" style={{ justifyContent: "center", padding: 9, fontSize: ".66rem" }} onClick={() => setMode("mine")}>My businesses</button>}
@@ -208,7 +220,7 @@ function LocalPanelInner({ map, userLocation, requestLocation, fixedCategory, se
   if (mode === "shop") return <div>
     {back("choose")}
     <div style={{ position: "relative" }}><Search size={13} style={{ position: "absolute", left: 11, top: "50%", transform: "translateY(-50%)", color: "var(--ready)" }} />
-      <input className="finput" style={{ paddingLeft: 32 }} placeholder="Search: mboga, salon, mechanic, maize flour…" value={query} onChange={event => setQuery(event.target.value)} /></div>
+      <input className="finput" style={{ paddingLeft: 32 }} placeholder={fixedCategory === "tours" ? "Search tours, guides, parks, activities…" : "Search local traders and services…"} value={query} onChange={event => setQuery(event.target.value)} /></div>
     {!fixedCategory && <div style={{ display: "flex", gap: 6, overflowX: "auto", padding: "8px 0" }}>
       <button className={`btn ${category === "" ? "btn-ready" : "btn-ghost"}`} style={{ padding: "5px 11px", fontSize: ".6rem", flexShrink: 0 }} onClick={() => setCategory("")}>All</button>
       {LOCAL_CATEGORIES.map(({ id, label, Icon }) => <button key={id} className={`btn ${category === id ? "btn-ready" : "btn-ghost"}`} style={{ padding: "5px 11px", fontSize: ".6rem", flexShrink: 0 }} onClick={() => setCategory(category === id ? "" : id)}><Icon size={12} /> {label.split(" / ")[0]}</button>)}
@@ -225,6 +237,7 @@ function LocalPanelInner({ map, userLocation, requestLocation, fixedCategory, se
   // ---- my businesses ----
   if (mode === "mine") return <div>
     {back("choose")}
+    {signedIn && <div className="card" style={{ padding: 10, marginBottom: 9, borderColor: "rgba(245,179,1,.38)" }}><b style={{ fontSize: ".69rem" }}>Route King business rewards</b><p style={{ margin: "4px 0 0", color: "var(--muted2)", fontSize: ".59rem", lineHeight: 1.45 }}>{pointBalance == null ? "Loading points…" : `${pointBalance.toLocaleString()} redeemable points available.`} Play games in Mirth and redeem points for a 30-day business page. Points have no cash value.</p></div>}
     {!signedIn && <p style={{ fontSize: ".66rem" }}><Link href="/login" style={{ color: "var(--ready)" }}>Sign in</Link> to see your businesses.</p>}
     {isAdmin && <button className="btn btn-ghost" style={{ padding: "6px 10px", fontSize: ".6rem", marginBottom: 8 }} onClick={() => setAdminAll(!adminAll)}>{adminAll ? "Admin: showing ALL businesses" : "Admin: show ALL businesses"}</button>}
     {signedIn && mine.length === 0 && <p style={{ fontSize: ".66rem", color: "var(--muted2)" }}>You have not registered a business yet.</p>}
@@ -234,6 +247,7 @@ function LocalPanelInner({ map, userLocation, requestLocation, fixedCategory, se
       <small style={{ color: "var(--muted2)" }}>{categoryLabel(item.category)}</small>
       <div style={{ display: "flex", gap: 7, marginTop: 8 }}>
         <button className="btn btn-go" style={{ padding: "7px 11px", fontSize: ".62rem" }} onClick={() => activate(item)}><Check size={12} /> {live ? "Renew" : "Pay"} KES {feeFor(item.category)}{APP_MODE.realPayments ? "" : " (demo)"}</button>
+        <button className="btn btn-ghost" style={{ padding: "7px 11px", fontSize: ".62rem" }} disabled={pointBalance == null || pointBalance < feeFor(item.category) * 100} onClick={() => void activateWithPoints(item)}><Sparkles size={12} /> Redeem { (feeFor(item.category) * 100).toLocaleString() } points</button>
         <button className="btn btn-ready" style={{ padding: "7px 11px", fontSize: ".62rem" }} onClick={() => setEditing(item)}><Pencil size={12} /> Edit page</button>
         <button className="btn btn-ghost" style={{ padding: "7px 11px", fontSize: ".62rem" }} onClick={() => remove(item)}><Trash2 size={12} /> Delete</button></div>
     </div>; })}
@@ -246,9 +260,9 @@ function LocalPanelInner({ map, userLocation, requestLocation, fixedCategory, se
     {back("choose")}
     {!signedIn ? <div className="card" style={{ padding: 13 }}><p style={{ fontSize: ".7rem", margin: "0 0 8px" }}>Sign in to register a business.</p><Link href="/login" className="btn btn-go" style={{ padding: "9px 16px", textDecoration: "none" }}>Sign in</Link></div> : <>
       <p className="sec-label">About your business</p>
-      <input className="finput" placeholder="Business name (e.g. Mama Njeri Veggies)" value={form.name} maxLength={80} onChange={event => set("name", event.target.value)} />
-      <select className="finput" style={{ marginTop: 7 }} value={form.category} onChange={event => set("category", event.target.value)}>{LOCAL_CATEGORIES.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select>
-      <textarea className="finput" style={{ marginTop: 7, minHeight: 78 }} placeholder="What do you sell or do? Opening hours, prices, delivery…" value={form.description} maxLength={1200} onChange={event => set("description", event.target.value)} />
+      <input className="finput" placeholder={fixedCategory === "tours" ? "Tour business or experience name" : "Business name"} value={form.name} maxLength={80} onChange={event => set("name", event.target.value)} />
+      {fixedCategory ? <p className="chip" style={{ marginTop: 7, display: "inline-flex" }}>Category · Tour experiences</p> : <select className="finput" style={{ marginTop: 7 }} value={form.category} onChange={event => set("category", event.target.value)}>{LOCAL_CATEGORIES.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select>}
+      <textarea className="finput" style={{ marginTop: 7, minHeight: 78 }} placeholder={fixedCategory === "tours" ? "Describe the experience, itinerary, what is included and guest requirements…" : "Describe your business, hours, prices and services…"} value={form.description} maxLength={1200} onChange={event => set("description", event.target.value)} />
       <input className="finput" style={{ marginTop: 7 }} placeholder="Services or items, separated by commas (tomatoes, onions, sukuma)" value={form.services} onChange={event => set("services", event.target.value)} />
       <p className="sec-label" style={{ marginTop: 12 }}>How customers reach you</p>
       <input className="finput" inputMode="tel" placeholder="Phone (07…)" value={form.phone} onChange={event => set("phone", event.target.value)} />

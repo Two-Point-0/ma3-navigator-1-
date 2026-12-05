@@ -7,7 +7,7 @@ import {
   Calendar, AlarmClock, Zap, Eye, BadgeCheck, Footprints, Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
-import maplibregl from "maplibre-gl";
+import maplibregl, { type MapLayerMouseEvent } from "maplibre-gl";
 import MapLibreView, { MapLibreHandle } from "@/components/MapLibreView";
 import PageTabs from "@/components/PageTabs";
 import LiveDriverMapLayer from "@/components/LiveDriverMapLayer";
@@ -18,6 +18,7 @@ import { hideSheets, showSheets, useSheet } from "@/lib/useSheet";
 import { fetchWalkPath } from "@/lib/walkRoute";
 import { railPathThrough } from "@/lib/railPath";
 import { animateRoute } from "@/lib/routeAnim";
+import { sightsAlongPath } from "@/data/sights";
 import { setLineLayer, setPointLayer, removeLineLayer, removePointLayer, setRouteLine, setLabelledStops, setStationIcons, fitAboveSheet, LabelledStop } from "@/lib/mapLayers";
 import { classifyMotion, computeTripProgress, MOTION_LABEL, MOTION_TONE, stopsAlongRoute, MotionState } from "@/lib/tripProgress";
 import { MA3_GTFS } from "@/data/ma3_gtfs";
@@ -226,12 +227,14 @@ export default function Ma3Page() {
   };
 
   const railAnim = useRef<(() => void)[]>([]);
+  const railStationClick = useRef<((event: MapLayerMouseEvent) => void) | null>(null);
   const clearStatic = useCallback(() => {
     paintToken.current++;
     railAnim.current.forEach(stop => stop());
     railAnim.current = [];
     const map = mapInst.current;
     if (!map) return;
+    if (railStationClick.current) { map.off("click", "rail-trip-stations-icons", railStationClick.current); railStationClick.current = null; }
     staticMarkers.current.forEach(m => m.remove());
     staticMarkers.current = [];
     ROUTES.forEach(r => {
@@ -297,10 +300,23 @@ export default function Ma3Page() {
     trip.rail.legs.forEach((leg, index) => {
       const path = railPathThrough(leg.stations);
       setLineLayer(map, `rail-trip-${index}`, path, leg.line.color, 5, .96); points.push(...path);
-      railAnim.current.push(animateRoute(map, `rail-anim-${index}`, path.map(([lat, lon]) => [lon, lat] as [number, number]), { color: leg.line.color, kind: "train", dashes: false, seconds: Math.max(6, Math.min(16, path.length / 30)) }));
+      const flyPath = path.map(([lat, lon]) => [lon, lat] as [number, number]);
+      railAnim.current.push(animateRoute(map, `rail-anim-${index}`, flyPath, { color: leg.line.color, kind: "train", dashes: false, seconds: Math.max(35, Math.min(60, path.length * 0.45)), sights: sightsAlongPath(flyPath, 18, 4).map(item => ({ ...item, onOpen: sight => setLocation(`/explore?sight=${encodeURIComponent(sight.id)}`) })) }));
       leg.stations.forEach(station => stationPins.push({ id: `${leg.line.id}-${station.id}`, lat: station.lat, lon: station.lon, name: station.name, color: leg.line.color }));
     });
     setStationIcons(map, "rail-trip-stations", stationPins);
+    if (map.getLayer("rail-trip-stations-icons")) {
+      if (railStationClick.current) map.off("click", "rail-trip-stations-icons", railStationClick.current);
+      railStationClick.current = event => {
+        const name = String(event.features?.[0]?.properties?.name ?? "Train station");
+        const safeName = name.replace(/[&<>"']/g, char => {
+          const entities: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" };
+          return entities[char] ?? char;
+        });
+        new maplibregl.Popup({ closeButton: true, maxWidth: "230px", offset: 12 }).setLngLat(event.lngLat).setHTML(`<div style="font:600 12px system-ui;color:#172033"><b>${safeName}</b><p style="margin:5px 0 0">Station on the selected train route. Use the trip panel to choose where to board or alight.</p></div>`).addTo(map);
+      };
+      map.on("click", "rail-trip-stations-icons", railStationClick.current);
+    }
     if (trip.access) paintAccessLegs(map, trip.access, 0, points);
     else if (from && !(from.stationId && from.stationId === trip.board.id)) { const line: [number, number][] = [[from.lat, from.lon], [trip.board.lat, trip.board.lon]]; paintWalk(map, "journey-leg-0", line[0], line[1]); points.push(...line); }
     if (trip.egress) paintAccessLegs(map, trip.egress, 8, points);
@@ -318,7 +334,7 @@ export default function Ma3Page() {
       drawRail(map, railTrips ? railTrips[Math.min(railPick, railTrips.length - 1)] : undefined, railFromPlace, railToPlace);
     } else if (panel === "planner" && journeyOpts?.length && journeyCtx) {
       paintJourney(map, journeyOpts, journeyCtx.from, journeyCtx.to, journeyCtx.extra);
-    } else if (panel && panel !== "parcel" && selRoute) {
+    } else if (panel && selRoute) {
       drawRoute(map, selRoute);
     }
   }, [panel, selRoute, mapReady, drawRail, railTrips, railPick, journeyOpts, journeyCtx]);
@@ -331,6 +347,7 @@ export default function Ma3Page() {
     if (group(panel) !== value) { wipeMatatu(); setRailTrips(null); clearStatic(); }
     setPanelMinimized(false); setPanel(value);
   };
+  const closePanel = () => { setPanel(null); setPanelMinimized(false); wipeMatatu(); setRailTrips(null); setRailPick(0); clearStatic(); };
 
   const handleMapLoad = (map: maplibregl.Map) => { mapInst.current = map; if (import.meta.env.DEV) (window as unknown as { __ma3map?: maplibregl.Map }).__ma3map = map; setMapReady(true); };
 
@@ -677,7 +694,7 @@ export default function Ma3Page() {
   const bearing = is3D ? -14 : 0;
 
   const demoLegs = useMemo<DemoLeg[]>(() => {
-    if (panel === "train") return [];
+    if (!panel || panel === "train") return [];
     if (panel === "planner" && journeyOpts?.[0]) {
       return journeyOpts[0].legs.filter(l => l.type === "matatu" && l.routeId).map(l => ({ routeId: l.routeId!, fromId: l.fromStop.id, toId: l.toStop.id, fromName: l.fromStop.name }));
     }
@@ -718,7 +735,7 @@ export default function Ma3Page() {
                     </button>
                   )}
                 </div>
-                <button onClick={() => setPanel(null)} style={{ background: "none", border: "none", color: "var(--muted)", cursor: "pointer" }}><X size={18} /></button>
+                <button onClick={closePanel} style={{ background: "none", border: "none", color: "var(--muted)", cursor: "pointer" }}><X size={18} /></button>
               </div>
 
               <button className={`btn ${pickMode ? "btn-go" : "btn-ready"}`} style={{ marginTop: 8, padding: "8px 12px", fontSize: ".64rem" }}
@@ -834,7 +851,7 @@ export default function Ma3Page() {
                     style={{ display: "flex", alignItems: "center", gap: 4, padding: "5px 10px", borderRadius: 99, background: showSaved ? "rgba(217,119,6,.15)" : "var(--glass)", border: `1px solid ${showSaved ? "rgba(217,119,6,.4)" : "var(--border)"}`, color: showSaved ? "var(--ready)" : "var(--muted2)", fontSize: ".64rem", fontWeight: 700, cursor: "pointer" }}>
                     <Calendar size={11} /> {savedJourneys.length}
                   </button>
-                  <button onClick={() => setPanel(null)} style={{ background: "none", border: "none", color: "var(--muted)", cursor: "pointer" }}><X size={18} /></button>
+                  <button onClick={closePanel} style={{ background: "none", border: "none", color: "var(--muted)", cursor: "pointer" }}><X size={18} /></button>
                 </div>
               </div>
             </div>
@@ -914,6 +931,7 @@ export default function Ma3Page() {
                                   <Calendar size={12} />
                                 </button>
                               </div>
+                              {opt.legs.some(leg => leg.type === "matatu") && <button className="btn btn-ghost" style={{ width: "100%", justifyContent: "center", marginTop: 7, padding: 8, fontSize: ".64rem", borderColor: "rgba(245,179,1,.35)" }} onClick={() => { const leg = opt.legs.find(item => item.type === "matatu"); if (!leg) return; setLocation(`/mirth?play=onboard&route=${encodeURIComponent(leg.routeId ?? "")}`); }}><BusFront size={12} /> Play Route King games during this ride</button>}
                             </motion.div>
                           );
                         })}
@@ -1044,7 +1062,7 @@ export default function Ma3Page() {
                   <span style={{ fontFamily: "var(--font-display)", fontSize: ".88rem", fontWeight: 900 }}>Parcel delivery</span>
                   <span className="chip" style={{ background: "rgba(217,119,6,.1)", color: "var(--ready)", border: "1px solid rgba(217,119,6,.25)", fontSize: ".56rem" }}>DEMO · NO PAYMENT</span>
                 </div>
-                <button onClick={() => setPanel(null)} style={{ background: "none", border: "none", color: "var(--muted)", cursor: "pointer" }}><X size={18} /></button>
+                <button onClick={closePanel} style={{ background: "none", border: "none", color: "var(--muted)", cursor: "pointer" }}><X size={18} /></button>
               </div>
             </div>
             <div className="bpanel-scroll" style={{ padding: "0 14px 24px" }}>
@@ -1068,7 +1086,7 @@ export default function Ma3Page() {
                   <TrainFront size={15} style={{ color: "var(--ready)" }} />
                   <span style={{ fontFamily: "var(--font-display)", fontSize: ".88rem", fontWeight: 900 }}>Rail</span>
                 </div>
-                <button onClick={() => setPanel(null)} style={{ background: "none", border: "none", color: "var(--muted)", cursor: "pointer" }}><X size={18} /></button>
+                <button onClick={closePanel} style={{ background: "none", border: "none", color: "var(--muted)", cursor: "pointer" }}><X size={18} /></button>
               </div>
               <p style={{ margin: "7px 0 0", fontSize: ".59rem", color: "var(--muted2)", lineHeight: 1.45 }}>Pick your start and stop. We join the matatus, walks and trains.</p>
             </div>

@@ -5,6 +5,7 @@ import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { useAuthContext } from "@/context/AuthContext";
 import { MA3_GTFS } from "@/data/ma3_gtfs";
 import { vehicleElement } from "@/lib/vehicleIcons";
+import { APP_MODE } from "@/lib/appMode";
 import { RateCardModal, FaceOffModal, demoStats, type RateCardData } from "@/components/MatatuRateCard";
 
 /** One matatu the rider is going to use. With no from/to, vehicles in BOTH directions are shown. */
@@ -16,6 +17,14 @@ const SHAPES = MA3_GTFS.shapes as unknown as Record<string, [number, number][]>;
 const ROUTE_STOPS = MA3_GTFS.routeStops as Record<string, string[]>;
 const STOPS = MA3_GTFS.stops as unknown as Record<string, [string, number, number]>;
 const ROUTES = new Map(MA3_GTFS.routes.map(r => [r.id, r]));
+
+function sampleVehicles(routeIds: string[]): Row[] {
+  return routeIds.flatMap((routeId, index) => (["forward", "reverse"] as const).map((direction, side) => ({
+    id: `sample-${routeId}-${direction}`, route_id: routeId, direction,
+    plate: `KDA ${117 + index * 2 + side}M`, label: "Sample matatu", seats_total: 14, seats_taken: 5 + side,
+    speed_kmh: 22, phase: (0.17 + index * 0.11 + side * 0.43) % 1,
+  })));
+}
 
 const lenCache = new Map<string, { cum: number[]; total: number }>();
 function measure(routeId: string) {
@@ -79,6 +88,7 @@ export default function DemoVehicleLayer({ map, legs, onStatus }: Props) {
   const [faceOff, setFaceOff] = useState<[Row, Row] | null>(null);
   const legsRef = useRef<DemoLeg[]>([]);
   const signedInRef = useRef(false);
+  const loadToken = useRef(0);
   signedInRef.current = signedIn;
   legsRef.current = legs;
   rowsRef.current = rows;
@@ -96,19 +106,26 @@ export default function DemoVehicleLayer({ map, legs, onStatus }: Props) {
   }, [legs]);
 
   const load = async () => {
-    if (!supabase || !isSupabaseConfigured || !routeKey) { setRows([]); return; }
+    const token = ++loadToken.current;
+    if (!routeKey) { setRows([]); return; }
+    if (!supabase || !isSupabaseConfigured) { setRows(sampleVehicles(routeKey.split(","))); return; }
     const base = "id,route_id,direction,plate,label,seats_total,seats_taken,speed_kmh,phase";
     let { data, error }: { data: any; error: any } = await supabase.from("demo_vehicles").select(`${base},image_path,armour,sound,speed_score,value_score,fare_kes`).eq("kind", "matatu").in("route_id", routeKey.split(","));
     if (error) ({ data, error } = await supabase.from("demo_vehicles").select(base).eq("kind", "matatu").in("route_id", routeKey.split(",")));
-    if (error) { setRows([]); onStatus?.("Demo vehicles are not loaded yet. Run the latest database update."); return; }
-    setRows((data ?? []) as Row[]);
+    if (token !== loadToken.current) return;
+    if (error || !data?.length) {
+      setRows(sampleVehicles(routeKey.split(",")));
+      onStatus?.("Showing clearly labelled sample vehicles for this route.");
+      return;
+    }
+    setRows(data as Row[]);
   };
 
   useEffect(() => {
     void load();
     if (!routeKey) return;
     const timer = window.setInterval(() => { void load(); }, 20_000);
-    return () => window.clearInterval(timer);
+    return () => { window.clearInterval(timer); loadToken.current++; };
   }, [routeKey]);
 
   const shown = useMemo(() => rows.filter(r => wanted.has(`${r.route_id}|${r.direction}`)), [rows, wanted]);
@@ -118,6 +135,11 @@ export default function DemoVehicleLayer({ map, legs, onStatus }: Props) {
   }, [shown.length]);
 
   const book = async (v: Row, boardStop: string) => {
+    if (APP_MODE.demo || v.id.startsWith("sample-")) {
+      toast.success(`Practice seat reserved on ${v.plate}. No driver was contacted and no payment was taken.`);
+      popup.current?.remove();
+      return;
+    }
     if (!supabase) return;
     if (!signedInRef.current) { toast("Sign in with your phone first, then book."); return; }
     const { data, error } = await supabase.rpc("demo_book_seat", { p_vehicle_id: v.id, p_seats: 1, p_board_stop: boardStop });

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { PackageCheck, Send, X } from "lucide-react";
 import { haversineKm } from "@/data/ma3_core";
 import { supabase } from "@/lib/supabase";
+import { APP_MODE } from "@/lib/appMode";
 import { toast } from "sonner";
 
 type RouteLite = { id: string; sn: string; ln: string; hs: string; c: string };
@@ -82,7 +83,15 @@ export default function ParcelPanel({ routes, routeStops, stops, onRoutePicked }
 
   const request = async () => {
     if (!route || !ready) return;
-    if (!supabase) { toast.error("Parcel requests are unavailable right now."); return; }
+    if (APP_MODE.demo || !supabase) {
+      const id = `demo-parcel-${Date.now()}`;
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      setOneTimeCodes(current => ({ ...current, [id]: code }));
+      setParcels(current => [{ id, routeId: route.id, routeName: `${route.sn} ${route.ln}`, pickup: stopName(pickup), dropoff: stopName(dropoff), receiver: receiver.trim(), phone: phone.trim(), size, fee, code: "", status: "requested", createdAt: Date.now() }, ...current]);
+      toast.success("Demo parcel added. The sample route and vehicles are shown on the map; no driver was contacted.");
+      setPickup(""); setDropoff(""); setReceiver(""); setPhone("");
+      return;
+    }
     let { data: { user } } = await supabase.auth.getUser();
     if (!user) {
       const { data, error } = await supabase.auth.signInAnonymously();
@@ -112,8 +121,8 @@ export default function ParcelPanel({ routes, routeStops, stops, onRoutePicked }
   return (
     <div>
       <div className="ios-glass" style={{ padding: 10, marginBottom: 10 }}>
-        <p style={{ fontSize: ".67rem", fontWeight: 700, color: "var(--ready)" }}>Send a parcel on a matatu route</p>
-        <p style={{ marginTop: 4, fontSize: ".59rem", color: "var(--muted2)", lineHeight: 1.45 }}>Pick a route and two stops. No payment here. Share the receiver code privately.</p>
+        <p style={{ fontSize: ".67rem", fontWeight: 700, color: "var(--ready)" }}>Request a matatu parcel delivery</p>
+        <p style={{ marginTop: 4, fontSize: ".59rem", color: "var(--muted2)", lineHeight: 1.45 }}>Choose the route, pickup and drop-off stops, then request a demo pickup. No payment is taken.</p>
       </div>
 
       <label>Route
@@ -183,7 +192,7 @@ export default function ParcelPanel({ routes, routeStops, stops, onRoutePicked }
         </div>
       )}
       {loadingParcels && <p style={{ color: "var(--muted2)", fontSize: ".62rem", marginTop: 10 }}>Loading your parcel requests…</p>}
-      {!loadingParcels && parcels.length === 0 && <p style={{ color: "var(--muted2)", fontSize: ".62rem", marginTop: 10 }}>Your requests will appear here and sync across your signed-in devices.</p>}
+      {!loadingParcels && parcels.length === 0 && <p style={{ color: "var(--muted2)", fontSize: ".62rem", marginTop: 10 }}>No parcel requests yet. Choose a route above to try the demo.</p>}
     </div>
   );
 }

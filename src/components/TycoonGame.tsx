@@ -102,6 +102,7 @@ export default function TycoonGame({ onStart, onFinish }: { onStart?: () => void
   const [doubleCount, setDoubleCount] = useState(0);
   const [kitty, setKitty] = useState(0);
   const [pending, setPending] = useState<Pending>(null);
+  const [inspected, setInspected] = useState<number | null>(null);
   const [message, setMessage] = useState("Poa! Roll the dice to start your route.");
   const [over, setOver] = useState(false);
   const [intro, setIntro] = useState(true);
@@ -209,9 +210,10 @@ export default function TycoonGame({ onStart, onFinish }: { onStart?: () => void
     setLevels(old => ({ ...old, [String(index)]: level + 1 }));
     setMessage(`${tile.name}: added ${level === 4 ? "the group's landmark tower" : `level ${level + 1}`}.`);
   };
-  const reset = () => { setPlayers(makePlayers()); setLevels({}); setTurn(0); setTurnCount(0); setDice(null); setDoubleCount(0); setKitty(0); setPending(null); setMessage("Poa! Roll the dice to start your route."); setOver(false); setReported(false); setIntro(false); onStart?.(); };
+  const reset = () => { setPlayers(makePlayers()); setLevels({}); setTurn(0); setTurnCount(0); setDice(null); setDoubleCount(0); setKitty(0); setPending(null); setInspected(null); setMessage("Poa! Roll the dice to start your route."); setOver(false); setReported(false); setIntro(false); onStart?.(); };
   const tiles = BOARD.map((tile, index) => ({ tile, index, position: tilePosition(index) }));
   const pips = dice ? `${dice[0]} + ${dice[1]} = ${dice[0] + dice[1]}` : "Ready for the first roll";
+  const inspectedTile = inspected === null ? null : BOARD[inspected];
 
   return <div style={{ color: "var(--white)" }}>
     <DicePopup key={rollId} open={!over && !intro && !pending} count={2} auto={turn === 1} label={turn === 0 ? "Your turn" : "Bot Makanga"} color={turn === 0 ? "#22c55e" : "#f472b6"} onRolled={values => roll(turn, turn === 1, values)} />
@@ -220,23 +222,24 @@ export default function TycoonGame({ onStart, onFinish }: { onStart?: () => void
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 4 }}>{PIECES.map(([icon, name]) => <button key={name} type="button" aria-label={name} onClick={() => setPlayers(all => all.map((pl, i) => i === 0 ? { ...pl, token: icon } : i === 1 && pl.token === icon ? { ...pl, token: icon === "🐘" ? "🦏" : "🐘" } : pl))} style={{ width: 38, height: 38, borderRadius: 12, fontSize: 20, cursor: "pointer", border: players[0].token === icon ? "2px solid var(--go)" : "1px solid var(--border2)", background: "rgba(8,8,16,.7)" }}>{icon}</button>)}</div></div>}
     <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 8 }}><Landmark size={15} style={{ color: "#22d3ee" }} /><b style={{ flex: 1, fontSize: ".74rem" }}>Stage board · KSh {kitty} match-day kitty</b><span className="chip" style={{ color: "#f0abfc", background: "rgba(217,70,239,.12)" }}>TURN {turnCount + 1}/40</span></div>
     <p aria-live="polite" style={{ minHeight: 34, padding: 8, borderRadius: 10, background: "rgba(34,211,238,.08)", border: "1px solid rgba(34,211,238,.25)", color: "#cffafe", fontSize: ".64rem", lineHeight: 1.45 }}>{message}</p>
-    <div style={{ display: "grid", gridTemplateColumns: "1.9fr repeat(9,minmax(0,1fr)) 1.9fr", gridTemplateRows: "1.5fr repeat(9,minmax(0,1fr)) 1.5fr", gap: 2, aspectRatio: "0.66", width: "min(100%, calc((100dvh - 290px) * 0.66))", minWidth: 300, margin: "0 auto", background: "rgba(2,6,23,.8)", border: "1px solid rgba(34,211,238,.35)", borderRadius: 13, padding: 5, boxShadow: "0 0 22px rgba(34,211,238,.12)" }}>
+    <div className="tycoon-board" style={{ display: "grid", gridTemplateColumns: "1.9fr repeat(9,minmax(0,1fr)) 1.9fr", gridTemplateRows: "1.5fr repeat(9,minmax(0,1fr)) 1.5fr", gap: 2, aspectRatio: "1", width: "min(94vw, 92dvh, 620px)", minWidth: 300, margin: "0 auto", background: "linear-gradient(145deg,#101c2e,#070b14)", border: "2px solid rgba(34,211,238,.48)", borderRadius: 16, padding: 5, boxShadow: "0 0 28px rgba(34,211,238,.16)" }}>
       {tiles.map(({ tile, index, position: [row, col] }) => {
         const owner = ownedBy.get(index);
         const tokens = players.map((player, playerIndex) => player.position === index ? playerIndex : -1).filter(value => value >= 0);
         const color = tile.group ? COLORS[tile.group] : tile.kind === "cop" ? "#ef4444" : "#64748b";
-        return <div key={index} style={{ gridRow: row + 1, gridColumn: col + 1, minWidth: 0, borderRadius: 4, border: `1px solid ${owner !== undefined ? (owner === 0 ? "#22c55e" : "#f472b6") : `${color}66`}`, background: owner !== undefined ? `${owner === 0 ? "#22c55e" : "#f472b6"}1c` : `${color}14`, padding: 2, display: "flex", flexDirection: "column", justifyContent: "space-between", overflow: "hidden", fontSize: "clamp(6.5px,2.15vw,11px)", lineHeight: 1.12 }} title={`${index}. ${tile.name}${tile.price ? ` · KSh ${tile.price}` : ""}`}>
+        return <button key={index} type="button" onClick={() => setInspected(index)} aria-label={`${tile.name}${tile.price ? `, price KSh ${tile.price}` : ""}. Tap for details.`} style={{ gridRow: row + 1, gridColumn: col + 1, minWidth: 0, minHeight: 0, borderRadius: 5, border: `1.5px solid ${inspected === index ? "#22d3ee" : owner !== undefined ? (owner === 0 ? "#22c55e" : "#f472b6") : `${color}88`}`, background: owner !== undefined ? `${owner === 0 ? "#22c55e" : "#f472b6"}1c` : `linear-gradient(145deg,${color}24,rgba(2,6,23,.88))`, padding: 2, display: "flex", flexDirection: "column", justifyContent: "space-between", overflow: "hidden", color: "var(--white)", textAlign: "center", cursor: "pointer", fontSize: "clamp(7px,2.2vw,11px)", lineHeight: 1.12, boxShadow: inspected === index ? "0 0 8px #22d3ee99" : "none" }} title={`${index}. ${tile.name}${tile.price ? ` · KSh ${tile.price}` : ""}`}>
           <span style={{ height: 2, background: color, margin: "-2px -2px 2px" }} /><b style={{ overflow: "hidden", maxHeight: "3.4em", fontSize: (row === 0 || row === 10) ? "clamp(5.5px,1.65vw,7.5px)" : undefined, hyphens: "none" }}>{(row === 0 || row === 10) ? tile.name.split(" ")[0] : tile.name}</b>
           {tile.price && <small style={{ color: "#cbd5e1" }}>{tile.kind === "property" ? `KSh ${tile.price}` : tile.kind === "stage" ? "Stage" : "Utility"}</small>}
           <span>{tokens.map(playerIndex => <span key={playerIndex} aria-label={players[playerIndex].name}>{players[playerIndex].token}</span>)}{owner !== undefined && <small style={{ color: owner === 0 ? "#86efac" : "#f9a8d4" }}>●</small>}</span>
-        </div>;
+        </button>;
       })}
       <div style={{ gridRow: "2 / 11", gridColumn: "2 / 11", borderRadius: 8, background: "radial-gradient(circle,rgba(8,47,73,.55),rgba(2,6,23,.9) 68%)", border: "1px solid rgba(34,211,238,.12)", display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", textAlign: "center", padding: 8, gap: 5 }}>
-        <BusFront size={24} style={{ color: "#22d3ee", filter: "drop-shadow(0 0 8px #22d3ee)" }} /><b style={{ fontFamily: "var(--font-display)", fontSize: ".76rem", color: "#f0abfc" }}>NAIROBI TYCOON</b>
+        <div aria-hidden="true" style={{ display: "flex", alignItems: "end", gap: 3, height: 32, marginBottom: 2 }}>{[18, 25, 31, 21, 28, 16, 24].map((height, i) => <span key={i} style={{ width: 12, height, borderRadius: "3px 3px 0 0", background: i === 3 ? "linear-gradient(#f0abfc,#7c3aed)" : "linear-gradient(#22d3ee,#164e63)", boxShadow: "0 0 8px #22d3ee44" }} />)}</div><BusFront size={21} style={{ color: "#22d3ee", filter: "drop-shadow(0 0 8px #22d3ee)" }} /><b style={{ fontFamily: "var(--font-display)", fontSize: ".8rem", color: "#f0abfc" }}>NAIROBI TYCOON</b>
         <span style={{ fontSize: ".57rem", color: "#cbd5e1" }}>{active?.name ?? "Game over"} · {pips}</span>
         <div style={{ display: "flex", gap: 7, marginTop: 3 }}>{players.map(player => <span key={player.name} style={{ fontSize: ".6rem", color: player.name === "You" ? "#86efac" : "#f9a8d4" }}>{player.token} {player.name} · KSh {player.cash}</span>)}</div>
       </div>
     </div>
+    {inspectedTile && <div className="ios-glass" style={{ width: "min(94vw, 620px)", margin: "8px auto 0", padding: "9px 12px", display: "flex", alignItems: "center", gap: 10, borderColor: `${inspectedTile.group ? COLORS[inspectedTile.group] : "#22d3ee"}88` }}><span style={{ width: 5, height: 34, borderRadius: 9, flexShrink: 0, background: inspectedTile.group ? COLORS[inspectedTile.group] : "#22d3ee" }} /><span style={{ minWidth: 0, flex: 1 }}><b style={{ display: "block", fontSize: ".75rem" }}>{inspectedTile.name}</b><small style={{ display: "block", color: "var(--muted2)", marginTop: 3, fontSize: ".6rem" }}>{inspectedTile.group ? `${inspectedTile.group} district${inspectedTile.landmark ? ` · landmark: ${inspectedTile.landmark}` : ""}` : inspectedTile.kind === "kitty" ? "Sacco kitty card" : inspectedTile.kind === "dispatch" ? "Nairobi route card" : inspectedTile.kind}</small></span>{inspectedTile.price ? <b style={{ color: "var(--ready)", whiteSpace: "nowrap", fontSize: ".72rem" }}>KSh {inspectedTile.price}</b> : inspectedTile.fee ? <b style={{ color: "var(--stop)", whiteSpace: "nowrap", fontSize: ".72rem" }}>KSh {inspectedTile.fee}</b> : null}</div>}
     {pending && <div className="ios-glass" style={{ padding: 10, marginTop: 9, borderColor: "rgba(34,211,238,.35)" }}>
       <b style={{ fontSize: ".68rem" }}>Buy {pending.tile.name} for KSh {pending.tile.price}?</b>
       {pending.tile.group && <p style={{ margin: "4px 0", color: "var(--muted2)", fontSize: ".56rem" }}>Group: {pending.tile.group} · Landmark: {pending.tile.landmark}</p>}

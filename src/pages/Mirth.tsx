@@ -37,14 +37,14 @@ function geoLines(value: any): [number, number][][] {
 
 const GAMES: GameDef[] = [
   { id: "mchongwano", name: "Mchongwano Live", Icon: Mic2, desc: "Live roast battles and tournaments. The audience votes for the winner.", players: "Live · 2 fighters + crowd" },
-  { id: "tycoon", name: "Nairobi Tycoon", Icon: Landmark, desc: "The classic property-trading game on a Nairobi board: buy estates and stages, build towers, collect fares.", players: "You vs bot" },
+  { id: "tycoon", name: "Nairobi Tycoon", Icon: Landmark, desc: "A Nairobi property-trading board game: buy estates and stages, build landmarks and collect fares.", players: "You vs bot" },
   { id: "ludo", name: "Ludo", Icon: Dices, desc: "2 to 4 players. Play the computer, pass the phone around, or join friends online with a room code.", players: "2–4 players · online" },
   { id: "pool", name: "Pool", Icon: Target, desc: "8-ball pool. Drag back like a catapult and shoot. Play the computer or pass the phone.", players: "1–2 players" },
   { id: "chess", name: "Chess", Icon: Crown, desc: "Classic strategy: you play white against the computer.", players: "Route King" },
   { id: "trivia", name: "Trivia", Icon: Brain, desc: "Pick Kenya or world categories and a level. Five questions a round.", players: "Route King" },
   { id: "memory", name: "Matatu Match", Icon: Puzzle, desc: "Flip cards and find all 8 pairs in the fewest moves.", players: "Route King" },
-  { id: "snake", name: "Matatu Snake", Icon: Target, desc: "Collect matatus without hitting the walls or yourself.", players: "Route King" },
-  { id: "whack", name: "Whack-a-Matatu", Icon: Hammer, desc: "30 seconds. Tap every matatu that pops up.", players: "Route King" },
+  { id: "snake", name: "Matatu Passenger Run", Icon: Target, desc: "Drive a matatu around Nairobi stages and collect waiting passengers.", players: "Route King" },
+  { id: "whack", name: "Matatu Stage Rush", Icon: Hammer, desc: "Race between Nairobi stages and pick up the waiting passengers.", players: "Route King" },
 ];
 // Brand colours show how much you play each game: red = not touched yet, amber = tried it, green = you play it a lot.
 const PLAYS_KEY = "ma3_game_plays";
@@ -60,7 +60,6 @@ const LazySnake = lazy(() => import("@/components/MiniGames").then(m => ({ defau
 const LazyWhack = lazy(() => import("@/components/MiniGames").then(m => ({ default: m.WhackGame })));
 const LazyMchongwano = lazy(() => import("@/components/Mchongwano"));
 const LazyTycoon = lazy(() => import("@/components/TycoonGame"));
-const sendKing = (game: string, points: number, bump: () => void) => { void submitKingScore(game, points).then(result => { toast(result.message); if (result.ok) bump(); }); };
 const FAVOURITES_KEY = "ma3_nganya_favourites_v1";
 const TAB_OPTIONS = [
   { id: "games", label: "Games", Icon: Swords },
@@ -78,7 +77,9 @@ function kenyaDate() { return new Intl.DateTimeFormat("en-CA", { timeZone: "Afri
 
 export default function MirthPage() {
   const [kingTick, setKingTick] = useState(0);
+  const [redeemablePoints, setRedeemablePoints] = useState<number | null>(null);
   const [section, setSection] = useState<Section>("games");
+  const [playContext, setPlayContext] = useState<"onboard" | "home" | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const sheet = useSheet("peek");
   const [gameQuery, setGameQuery] = useState("");
@@ -99,6 +100,10 @@ export default function MirthPage() {
   // A challenge link from the matatu chat opens straight into the online room: /mirth?game=ludo&room=ABCD
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    const context = params.get("play");
+    if (context === "onboard" || context === "home") setPlayContext(context);
+    const route = params.get("route");
+    if (route) localStorage.setItem("ma3_king_route", route);
     const game = GAMES.find(item => item.id === params.get("game"));
     const room = (params.get("room") ?? "").toUpperCase().slice(0, 4);
     if (game && room.length === 4) { setJoinCode(room); setSelectedGame(game); window.history.replaceState(null, "", window.location.pathname); }
@@ -127,6 +132,10 @@ export default function MirthPage() {
   });
   const [loading, setLoading] = useState(false);
   const [backendReady, setBackendReady] = useState(false);
+  useEffect(() => {
+    if (!supabase) return;
+    void supabase.rpc("my_spendable_points").then(({ data, error }) => { if (!error && data != null) setRedeemablePoints(Number(data)); });
+  }, [kingTick]);
   const [personalBests, setPersonalBests] = useState<Record<string, number>>(() => {
     try { return JSON.parse(localStorage.getItem("mirth_personal_bests_v1") || "{}"); }
     catch { return {}; }
@@ -142,7 +151,10 @@ export default function MirthPage() {
     if (["memory", "snake", "whack"].includes(game)) {
       localStorage.setItem(`mirth-arcade-finish-${kenyaDate()}`, "1"); setArcadeDone(true);
     }
-    sendKing(game, score, () => setKingTick(tick => tick + 1));
+    void submitKingScore(game, score).then(result => {
+      toast(result.message);
+      if (result.ok) setKingTick(tick => tick + 1);
+    });
   };
 
   const markTriviaStarted = () => {
@@ -376,6 +388,11 @@ export default function MirthPage() {
       <div className="bpanel-scroll" style={{ padding: "0 14px 20px" }}><div className="inner" style={{ padding: "0 0 18px" }}>
 
     {section === "games" && <RouteKing refreshKey={kingTick} />}
+    {section === "games" && <div className="card" style={{ padding: 12, marginBottom: 12, borderColor: "rgba(245,179,1,.45)", background: "linear-gradient(135deg,rgba(245,179,1,.13),rgba(10,20,34,.92))" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}><BusFront size={17} style={{ color: "var(--ready)" }} /><b style={{ fontSize: ".78rem", flex: 1 }}>{playContext === "onboard" ? "On this Ma3 ride" : playContext === "home" ? "Home practice" : "Play on the ride or at home"}</b><span className="chip">Route King</span></div>
+      <p style={{ margin: "6px 0 9px", color: "var(--muted2)", fontSize: ".61rem", lineHeight: 1.5 }}>{playContext === "onboard" ? "Play a quick round while travelling. Pass the phone between passengers, or open a Ludo room for friends. Scores count toward the selected route’s weekly crown." : "Practise any time, then choose a matatu route in Route King. Bronze, silver and gold show your standing as players compete for that route’s crown."}</p>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}><button className="btn btn-ghost" style={{ padding: "6px 9px", fontSize: ".57rem" }} onClick={() => setPlayContext("onboard")}>On the ride</button><button className="btn btn-ghost" style={{ padding: "6px 9px", fontSize: ".57rem" }} onClick={() => setPlayContext("home")}>At home</button><span style={{ marginLeft: "auto", color: "var(--ready)", fontSize: ".56rem", fontWeight: 800 }}>{redeemablePoints == null ? "Sign in to save scores" : `${redeemablePoints.toLocaleString()} redeemable points`}</span></div>
+    </div>}
     {section === "games" && <MirthWeeklyLeaderboard />}
     {section === "games" && <MirthSocialPanel />}
     {section === "games" && <div className="ios-glass" style={{ padding: 11, marginBottom: 12 }}>

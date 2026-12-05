@@ -36,7 +36,7 @@ export async function submitKingScore(game: string, points: number): Promise<{ o
 export default function RouteKing({ refreshKey }: { refreshKey: number }) {
   const { user } = useAuthContext();
   const signedIn = Boolean(user && !user.is_anonymous);
-  const [route, setRoute] = useState(() => localStorage.getItem(KING_ROUTE_KEY) ?? "");
+  const [route, setRoute] = useState(() => localStorage.getItem(KING_ROUTE_KEY) ?? new URLSearchParams(window.location.search).get("route") ?? "");
   const [mode, setMode] = useState<Mode>(() => (localStorage.getItem(KING_MODE_KEY) as Mode) || "normal");
   const [rows, setRows] = useState<Row[]>([]);
   const [crowns, setCrowns] = useState<Crown[]>([]);
@@ -45,6 +45,7 @@ export default function RouteKing({ refreshKey }: { refreshKey: number }) {
     const [board, crownList] = await Promise.all([supabase.rpc("route_king_board", { p_route: route }), supabase.rpc("route_crowns_view", { p_route: route })]);
     setRows((board.data as Row[]) ?? []); setCrowns((crownList.data as Crown[]) ?? []);
   }, [route, signedIn]);
+  useEffect(() => { if (route) localStorage.setItem(KING_ROUTE_KEY, route); }, [route]);
   useEffect(() => { void load(); }, [load, refreshKey]);
   const pickMode = (next: Mode) => { setMode(next); localStorage.setItem(KING_MODE_KEY, next); };
   const youHoldACrown = crowns.some(crown => crown.is_you);

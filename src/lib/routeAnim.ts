@@ -62,7 +62,7 @@ export function animateRoute(map: maplibregl.Map, id: string, path: LonLat[], op
   });
   const showPops = (frac: number) => {
     for (const pop of pops) {
-      const on = frac >= pop.frac - 0.02;
+      const on = frac >= pop.frac;
       if (on === pop.shown) continue;
       pop.shown = on;
       pop.chip.style.opacity = on ? "1" : "0";
