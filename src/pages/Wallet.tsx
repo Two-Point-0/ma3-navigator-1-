@@ -78,6 +78,10 @@ export default function WalletPage() {
   const valid = amountOk && (method === "bank" || msisdn !== null);
   const startOfDay = new Date().setHours(0, 0, 0, 0);
   const spentToday = history.filter(h => h.amount < 0 && h.at >= startOfDay).reduce((n, h) => n + Math.abs(h.amount), 0);
+  const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
+  const monthTravel = history.filter(h => h.amount < 0 && h.at >= monthStart.getTime() && /tap pay|auto-stage|stage|fare/i.test(h.label));
+  const monthSpent = monthTravel.reduce((n, h) => n + Math.abs(h.amount), 0);
+  const monthTrips = monthTravel.length;
 
   const back = () => (window.history.length > 1 ? window.history.back() : setLocation("/"));
 
@@ -303,7 +307,7 @@ export default function WalletPage() {
             )}
 
             {shown === "home" && (
-              <div className="mw-ws-msg"><p className="mw-sub" style={{ margin: 0, fontWeight: 800 }}>{nickname ? `${nickname}'s wallet` : "My wallet"}</p><p className="mw-balance mw-balance-big"><span>KES</span> {wallet.balance.toLocaleString()}</p></div>
+              <div className="mw-ws-msg mw-home-summary"><p className="mw-sub" style={{ margin: 0, fontWeight: 800 }}>{nickname ? `${nickname}'s wallet` : "My wallet"}</p><p className="mw-balance mw-balance-big"><span>KES</span> {wallet.balance.toLocaleString()}</p><div className="mw-month-summary"><span><small>This month</small><b>{monthTrips} {monthTrips === 1 ? "trip" : "trips"}</b></span><span><small>Fare spend</small><b>KES {monthSpent.toLocaleString()}</b></span></div><small className="mw-route-summary">{fav ? `Frequent route · ${fav.label}` : "Your frequent route will show after fare payments"}</small><small className="mw-demo-note">Trip totals use recorded wallet fares; sample balance is a demo.</small></div>
             )}
 
             {shown === "load" && stage === "form" && (

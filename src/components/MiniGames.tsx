@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BusFront, MapPin, Users } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BusFront, MapPin, Users } from "lucide-react";
 
 type GameProps = { onStart?: () => void; onFinish?: (points: number) => void };
 const btnStyle = { justifyContent: "center" } as const;
@@ -97,8 +97,8 @@ export function Game2048({ onStart, onFinish }: GameProps) {
       {grid.flat().map((value, index) => <div key={index} style={{ aspectRatio: "1", display: "grid", placeItems: "center", borderRadius: 10, background: TILE[value] ?? "#f5b301", color: "#fff", fontWeight: 800, fontSize: value > 999 ? ".9rem" : "1.15rem" }}>{value || ""}</div>)}
     </div>
     <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 6, maxWidth: 200, margin: "10px auto 0" }}>
-      <span /><button className="btn btn-ghost" style={btnStyle} onClick={() => go("U")} aria-label="Up">▲</button><span />
-      <button className="btn btn-ghost" style={btnStyle} onClick={() => go("L")} aria-label="Left">◀</button><button className="btn btn-ghost" style={btnStyle} onClick={() => go("D")} aria-label="Down">▼</button><button className="btn btn-ghost" style={btnStyle} onClick={() => go("R")} aria-label="Right">▶</button>
+      <span /><button className="btn btn-ghost game-arrow" style={btnStyle} onClick={() => go("U")} aria-label="Move tiles up"><ArrowUp /></button><span />
+      <button className="btn btn-ghost game-arrow" style={btnStyle} onClick={() => go("L")} aria-label="Move tiles left"><ArrowLeft /></button><button className="btn btn-ghost game-arrow" style={btnStyle} onClick={() => go("D")} aria-label="Move tiles down"><ArrowDown /></button><button className="btn btn-ghost game-arrow" style={btnStyle} onClick={() => go("R")} aria-label="Move tiles right"><ArrowRight /></button>
     </div>
     {!over && <button className="btn btn-ready" style={{ display: "flex", margin: "10px auto 0" }} onClick={() => finish(score)}>Finish and send my score</button>}
     <Footer text="Merge equal tiles. Every 40 game points = 1 Route King point (max 100)." onAgain={again} />
@@ -156,8 +156,8 @@ export function SnakeGame({ onStart, onFinish }: GameProps) {
       </svg>
     </div>
     <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 6, maxWidth: 200, margin: "10px auto 0" }}>
-      <span /><button className="btn btn-ghost" style={btnStyle} onClick={() => turn([0, -1])} aria-label="Up">▲</button><span />
-      <button className="btn btn-ghost" style={btnStyle} onClick={() => turn([-1, 0])} aria-label="Left">◀</button><button className="btn btn-ghost" style={btnStyle} onClick={() => turn([0, 1])} aria-label="Down">▼</button><button className="btn btn-ghost" style={btnStyle} onClick={() => turn([1, 0])} aria-label="Right">▶</button>
+      <span /><button className="btn btn-ghost game-arrow" style={btnStyle} onClick={() => turn([0, -1])} aria-label="Drive up"><ArrowUp /></button><span />
+      <button className="btn btn-ghost game-arrow" style={btnStyle} onClick={() => turn([-1, 0])} aria-label="Drive left"><ArrowLeft /></button><button className="btn btn-ghost game-arrow" style={btnStyle} onClick={() => turn([0, 1])} aria-label="Drive down"><ArrowDown /></button><button className="btn btn-ghost game-arrow" style={btnStyle} onClick={() => turn([1, 0])} aria-label="Drive right"><ArrowRight /></button>
     </div>
     <Footer text="Drive to the green stage to pick up one passenger. Avoid the road edge and your own route. 5 points per passenger." onAgain={again} />
   </div>;
