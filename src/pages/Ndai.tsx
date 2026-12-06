@@ -36,6 +36,7 @@ const RIDE_TYPES = [
   { id: "comfort", label: "Comfort", Icon: Car,   desc: "Saloon · 4 seats",   eta: 7,  base: 320 },
   { id: "van",     label: "Van",     Icon: Users, desc: "Group · 8 seats",   eta: 12, base: 500 },
   { id: "lux",     label: "Lux",     Icon: Crown, desc: "Premium · 4 seats", eta: 6,  base: 650 },
+  { id: "ma3",     label: "Use a Ma3", Icon: Users, desc: "Matatu · cheapest", eta: 15, base: 50 },
 ];
 
 const POPULAR = [
@@ -194,6 +195,7 @@ export default function NdaiPage() {
 
   const handleSearch = () => {
     if (!pickup || !dest) { toast("Enter pickup and destination"); return; }
+    if (rideId === "ma3") { compareByMa3(pickup, dest); return; }
     setDemoPath(demoRoute(pickup, dest));
     setStage("searching");
     setTimeout(() => setStage("drivers"), 1800);
@@ -272,13 +274,14 @@ export default function NdaiPage() {
             <div className="bpanel-head">
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}><button {...sheet.gripProps} /><button className="icon-btn" aria-label="Close panel" onClick={() => setSheetOpen(false)}><X size={14} /></button></div>
             </div>
+            <div className="bpanel-scroll" style={{ paddingBottom: 24 }}>
             <div style={{ padding: "0 14px 6px" }}><button className="btn btn-ghost" style={{ width: "100%", justifyContent: "center", padding: 8, fontSize: ".66rem" }} onClick={() => setTab("delivery")}><Bike size={13} /> Boda Basket: send my shopping basket by bike</button></div>
-            <div style={{ display: "flex", gap: 6, padding: "6px 14px 10px", overflowX: "auto", scrollbarWidth: "none" }}>
+            <div style={{ display: "flex", gap: 8, padding: "6px 14px 10px", overflowX: "auto", scrollbarWidth: "none", scrollSnapType: "x mandatory" }}>
               {RIDE_TYPES.map(rt => {
                 const active = rideId === rt.id;
                 return (
                   <button key={rt.id} onClick={() => setRideId(rt.id)}
-                    style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, padding: "8px 14px", borderRadius: 12, flexShrink: 0, background: active ? "rgba(217,119,6,.16)" : "var(--glass)", border: `1.5px solid ${active ? "rgba(217,119,6,.5)" : "var(--border)"}`, cursor: "pointer", transition: ".15s" }}>
+                    style={{ minWidth: 104, scrollSnapAlign: "start", display: "flex", flexDirection: "column", alignItems: "center", gap: 4, padding: "8px 14px", borderRadius: 12, flexShrink: 0, background: active ? "rgba(217,119,6,.16)" : "var(--glass)", border: `1.5px solid ${active ? "rgba(217,119,6,.5)" : "var(--border)"}`, cursor: "pointer", transition: ".15s" }}>
                     <rt.Icon size={18} style={{ color: active ? "var(--ready)" : "var(--muted2)" }} />
                     <span style={{ fontSize: ".68rem", fontWeight: 700, color: active ? "var(--ready)" : "var(--muted2)" }}>{rt.label}</span>
                     <span style={{ fontSize: ".55rem", color: "var(--muted)" }}>{rt.desc}</span>
@@ -363,6 +366,7 @@ export default function NdaiPage() {
                 </motion.div>
               )}
             </AnimatePresence>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

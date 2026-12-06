@@ -8,6 +8,7 @@ import MyLists from "@/components/MyLists";
 import ListCompare, { type ListChoice } from "@/components/ListCompare";
 import BasketBuilder, { type Tier } from "@/components/BasketBuilder";
 import LocalPanel from "@/components/LocalPanel";
+import BrandLogo from "@/components/BrandLogo";
 import { useSheet } from "@/lib/useSheet";
 import MapLibreView, { MapLibreHandle } from "@/components/MapLibreView";
 import maplibregl from "maplibre-gl";
@@ -351,7 +352,7 @@ export default function MarketPage() {
     replaceItems(chosen); setTab("basket"); sheet.setSnap("half"); setSheetOpen(true);
   };
   const sheetStyle: React.CSSProperties = { ...sheet.panelProps.style, display: sheetOpen ? "block" : "none", borderRadius: "22px 22px 0 0", border: "1px solid var(--border2)", background: "linear-gradient(155deg,rgba(18,20,34,.62),rgba(10,12,22,.5))", backdropFilter: "blur(20px) saturate(155%)", padding: "0 12px 20px" };
-  const sheetGrip = <div style={{ position: "sticky", top: 0, zIndex: 2, background: "rgba(12,14,24,.58)", padding: "4px 4px 8px", margin: "0 -4px 9px" }}><button {...sheet.gripProps} style={{ ...sheet.gripProps.style, width: "100%", border: 0, background: "transparent", padding: "8px 0" }} /><div style={{ display: "flex", alignItems: "center", gap: 8 }}><span style={{ flex: 1, fontSize: ".55rem", color: "var(--muted2)" }}>Drag the bar to resize · {tab === "basket" ? "Compare branches" : tab === "planner" ? "Build a smart list" : tab === "local" ? "Local businesses" : "Compare products"}</span>{sharedItems.length > 0 && tab !== "basket" && <button className="btn btn-ready" style={{ padding: "4px 9px", fontSize: ".58rem" }} onClick={() => { setBasketView("mine"); setTab("basket"); }}><ShoppingCart size={11} /> Basket · {sharedItems.length}</button>}<button className="icon-btn" aria-label="Close panel" onClick={() => setSheetOpen(false)}><X size={12} /></button></div></div>;
+  const sheetGrip = <div style={{ position: "sticky", top: 0, zIndex: 2, background: "rgba(12,14,24,.58)", padding: "4px 4px 8px", margin: "0 -4px 9px" }}><button {...sheet.gripProps} style={{ ...sheet.gripProps.style, width: "100%", border: 0, background: "transparent", padding: "8px 0" }} />{(tab === "basket" || tab === "search") && <div style={{ display: "flex", gap: 6, overflowX: "auto", padding: "0 0 7px", scrollbarWidth: "none" }}>{STORES.map(name => <BrandLogo key={name} name={name} />)}</div>}<div style={{ display: "flex", alignItems: "center", gap: 8 }}><span style={{ flex: 1, fontSize: ".55rem", color: "var(--muted2)" }}>Drag the bar to resize · {tab === "basket" ? "Compare branches" : tab === "planner" ? "Build a smart list" : tab === "local" ? "Local businesses" : "Compare products"}</span>{sharedItems.length > 0 && tab !== "basket" && <button className="btn btn-ready" style={{ padding: "4px 9px", fontSize: ".58rem" }} onClick={() => { setBasketView("mine"); setTab("basket"); }}><ShoppingCart size={11} /> Basket · {sharedItems.length}</button>}<button className="icon-btn" aria-label="Close panel" onClick={() => setSheetOpen(false)}><X size={12} /></button></div></div>;
   const status = loading ? "Loading the shared catalogue…" : loadError ? "Product prices are temporarily unavailable." : products.length ? "Prices show their observation date, branch and pack size." : "No product listings are available right now.";
 
 

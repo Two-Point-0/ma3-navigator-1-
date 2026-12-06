@@ -103,6 +103,7 @@ export default function Ma3Page() {
   const [panel, setPanel]           = useState<Panel>(null);
   const [query, setQuery]           = useState("");
   const [selRoute, setSelRoute]     = useState<typeof ROUTES[0] | null>(null);
+  const [parcelLeg, setParcelLeg]     = useState<DemoLeg | null>(null);
   const [fromVal, setFromVal]       = useState("");
   const [toVal, setToVal]           = useState("");
   const [fromStop, setFromStop]     = useState<StopMatch | null>(null);
@@ -252,6 +253,10 @@ export default function Ma3Page() {
     removePointLayer(map, "route-stops");
     removePointLayer(map, "planner-pts");
     removePointLayer(map, "journey-stops");
+    removeLineLayer(map, "explore-walk-approx");
+    removeLineLayer(map, "tracked-journey-route"); removeLineLayer(map, "tracked-journey-progress");
+    removePointLayer(map, "tracked-journey-points"); removePointLayer(map, "tracked-journey-stops");
+    document.querySelectorAll(".maplibregl-popup").forEach(el => el.remove());
   }, []);
 
   const drawRoute = useCallback((map: maplibregl.Map, route: typeof ROUTES[0]) => {
@@ -301,7 +306,7 @@ export default function Ma3Page() {
       const path = railPathThrough(leg.stations);
       setLineLayer(map, `rail-trip-${index}`, path, leg.line.color, 5, .96); points.push(...path);
       const flyPath = path.map(([lat, lon]) => [lon, lat] as [number, number]);
-      railAnim.current.push(animateRoute(map, `rail-anim-${index}`, flyPath, { color: leg.line.color, kind: "train", dashes: false, seconds: Math.max(35, Math.min(60, path.length * 0.45)), sights: sightsAlongPath(flyPath, 18, 4).map(item => ({ ...item, onOpen: sight => setLocation(`/explore?sight=${encodeURIComponent(sight.id)}`) })) }));
+      railAnim.current.push(animateRoute(map, `rail-anim-${index}`, flyPath, { color: leg.line.color, kind: "train", dashes: false, seconds: Math.max(80, Math.min(140, path.length * 1.0)), sights: sightsAlongPath(flyPath, 18, 4).map(item => ({ ...item, onOpen: sight => setLocation(`/explore?sight=${encodeURIComponent(sight.id)}`) })) }));
       leg.stations.forEach(station => stationPins.push({ id: `${leg.line.id}-${station.id}`, lat: station.lat, lon: station.lon, name: station.name, color: leg.line.color }));
     });
     setStationIcons(map, "rail-trip-stations", stationPins);
@@ -340,7 +345,7 @@ export default function Ma3Page() {
   }, [panel, selRoute, mapReady, drawRail, railTrips, railPick, journeyOpts, journeyCtx]);
 
   /** Empty the matatu side of the map (route line, journey lines) so the page is blank for a fresh search. */
-  const wipeMatatu = () => { setSelRoute(null); setJourneyOpts(null); setJourneyCtx(null); };
+  const wipeMatatu = () => { setSelRoute(null); setJourneyOpts(null); setJourneyCtx(null); setParcelLeg(null); };
   /** Moving between Matatu, Parcel and Rail starts clean: nothing from the other tab stays on the map. */
   const switchTab = (value: "search" | "parcel" | "train") => {
     const group = (p: Panel) => (p === "train" ? "train" : p === "parcel" ? "parcel" : p ? "search" : null);
@@ -461,6 +466,7 @@ export default function Ma3Page() {
   }, [mapReady, exploreDestination]);
 
   const selectRoute = (route: typeof ROUTES[0]) => {
+    setJourneyOpts(null); setJourneyCtx(null); setRailTrips(null); clearStatic();
     setSelRoute(route); setPanelMinimized(true);
     setQuery(`${route.sn} — ${route.ln}`);
     const map = mapInst.current;
@@ -698,8 +704,9 @@ export default function Ma3Page() {
     if (panel === "planner" && journeyOpts?.[0]) {
       return journeyOpts[0].legs.filter(l => l.type === "matatu" && l.routeId).map(l => ({ routeId: l.routeId!, fromId: l.fromStop.id, toId: l.toStop.id, fromName: l.fromStop.name }));
     }
+    if (panel === "parcel" && parcelLeg) return [parcelLeg];
     return selRoute ? [{ routeId: selRoute.id }] : [];
-  }, [panel, journeyOpts, selRoute]);
+  }, [panel, journeyOpts, selRoute, parcelLeg]);
 
   return (
     <div style={{ position: "relative", height: "calc(100dvh - var(--top-h) - var(--nav-h))", marginTop: "-12px" }}>
@@ -1067,7 +1074,8 @@ export default function Ma3Page() {
             </div>
             <div className="bpanel-scroll" style={{ padding: "0 14px 24px" }}>
               <ParcelPanel routes={ROUTES} routeStops={ROUTE_STOPS} stops={STOPS_RAW}
-                onRoutePicked={id => setSelRoute(id ? ROUTES.find(r => r.id === id) ?? null : null)} />
+                onRoutePicked={id => setSelRoute(id ? ROUTES.find(r => r.id === id) ?? null : null)}
+                onLegChosen={leg => setParcelLeg(leg ? { routeId: leg.routeId, fromId: leg.fromId, toId: leg.toId, fromName: STOPS_RAW[leg.fromId]?.[0] } : null)} />
             </div>
           </motion.div>
         )}

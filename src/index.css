@@ -480,3 +480,17 @@ html.map-locked, html.map-locked body { overflow: hidden; height: 100%; overscro
 /* Market: the empty page layer must not block the map. Only the real panels catch touches. */
 .market-page > .inner { pointer-events: none; }
 .market-page > .inner > * { pointer-events: auto; }
+
+/* Wallet: bank-style dashboard (2 rows), YES/NO on the windscreen, grille-style keypad */
+.mw-dash { top: 44%; height: 7.4%; grid-template-columns: repeat(6, 1fr); grid-template-rows: 1fr 1fr; gap: 3px; left: 8%; width: 84%; }
+.mw-dbtn { border-radius: 7px; padding: 0 2px; }
+.mw-dbtn span { font-size: .5rem; line-height: 1.05; text-align: center; }
+.mw-yn { position: absolute; left: 12.05%; width: 75.9%; top: 36.4%; height: 5.4%; display: flex; justify-content: space-between; padding: 0 3.4%; z-index: 4; pointer-events: none; }
+.mw-yn button { pointer-events: auto; min-width: 31%; border-radius: 99px; font: 900 .72rem var(--font-mono); letter-spacing: .08em; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px; background: rgba(7,7,13,.85); }
+.mw-yes { color: #86efac; border: 2px solid var(--go); box-shadow: 0 0 12px rgba(22,163,74,.55); }
+.mw-no { color: #fca5a5; border: 2px solid var(--stop); box-shadow: 0 0 12px rgba(220,38,38,.45); }
+.mw-yn button:active { transform: scale(.94); }
+.mw-k { border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(251,191,36,.38), inset 0 -3px 0 rgba(251,191,36,.18); }
+.mw-k em { gap: 0; }
+.mw-k small { position: absolute; bottom: -1px; font: 700 .36rem var(--font-mono); letter-spacing: .12em; color: #fbbf24; opacity: .85; }
+.mw-mirror { display: none !important; }

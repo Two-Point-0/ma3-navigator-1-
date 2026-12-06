@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Database, LoaderCircle, MapPin, Navigation, Plane, Search, TrainFront, ChevronUp, ChevronDown, Clock, X } from "lucide-react";
+import { AlertTriangle, Database, Ticket, ImageIcon, LoaderCircle, MapPin, Navigation, Plane, Search, TrainFront, ChevronUp, ChevronDown, Clock, X } from "lucide-react";
 import maplibregl from "maplibre-gl";
 import MapLibreView, { MapLibreHandle } from "@/components/MapLibreView";
 import FlyLivePrices from "@/components/FlyLivePrices";
@@ -12,6 +12,8 @@ import { animateRoute } from "@/lib/routeAnim";
 import { sightsAlongPath, SIGHTS } from "@/data/sights";
 import { SGR_FALLBACK } from "@/data/sgrFallback";
 import { useLocation } from "wouter";
+import PosterModal from "@/components/PosterModal";
+import { toast } from "sonner";
 
 type FlyTab = "domestic" | "international" | "sgr";
 type Coordinate = [number, number];
@@ -94,6 +96,10 @@ export default function FlyPage() {
   const [sgrOriginId, setSgrOriginId] = useState("");
   const [sgrDestinationId, setSgrDestinationId] = useState("");
   const [sgrLoading, setSgrLoading] = useState(false);
+  const [sgrClass, setSgrClass] = useState<"economy" | "first">("economy");
+  const [sgrPax, setSgrPax] = useState(1);
+  const [sgrBooked, setSgrBooked] = useState<{ code: string; from: string; to: string; fare: number; cls: string; pax: number; coach: string; seats: string } | null>(null);
+  const [sgrPosterOpen, setSgrPosterOpen] = useState(false);
   const [sgrError, setSgrError] = useState("");
   const [touristDestination, setTouristDestination] = useState<{ name: string; lat: number; lon: number } | null>(null);
   const destinationSight = useMemo(() => {
@@ -128,6 +134,26 @@ export default function FlyPage() {
   const selectedSgrOrigin = allRouteStations.find(station => station.id === sgrOriginId) ?? allRouteStations[0];
   const selectedSgrDestination = allRouteStations.find(station => station.id === sgrDestinationId) ?? allRouteStations[allRouteStations.length - 1];
   const stationName = (id: string) => sgrStations.find(station => station.id === id)?.name ?? id;
+  // Practice fares: share of the full Nairobi–Mombasa fare by distance along the line. Real fares come from Kenya Railways.
+  const sgrFare = useMemo(() => {
+    const list = [...allRouteStations].sort((a, b) => (a.sequence_number ?? 0) - (b.sequence_number ?? 0));
+    const km = (a: SgrStation, b: SgrStation) => Math.hypot((a.latitude - b.latitude) * 111, (a.longitude - b.longitude) * 111 * 0.998);
+    let total = 0; const cum = new Map<string, number>();
+    list.forEach((st, i) => { if (i) total += km(list[i - 1], st); cum.set(st.id, total); });
+    const a = selectedSgrOrigin ? cum.get(selectedSgrOrigin.id) ?? 0 : 0, b = selectedSgrDestination ? cum.get(selectedSgrDestination.id) ?? 0 : 0;
+    const share = total ? Math.abs(b - a) / total : 0;
+    const full = sgrClass === "first" ? 3000 : 700;
+    return { km: Math.round(Math.abs(b - a)), fare: share ? Math.max(sgrClass === "first" ? 500 : 100, Math.round((full * share) / 50) * 50) : 0 };
+  }, [allRouteStations, selectedSgrOrigin, selectedSgrDestination, sgrClass]);
+  const sgrPosterUrls = useMemo(() => {
+    const base = (n: string) => isSupabaseConfigured && supabase ? supabase.storage.from("posters").getPublicUrl(`sgr/${n}`).data.publicUrl : `/sgr/${n}`;
+    return ["madaraka-express.png", "madaraka-express.jpg", "madaraka-express-2.png", "madaraka-express-2.jpg"].map(base);
+  }, []);
+  const bookSgr = () => {
+    if (!selectedSgrOrigin || !selectedSgrDestination || selectedSgrOrigin.id === selectedSgrDestination.id) { toast("Pick two different stations first."); return; }
+    setSgrBooked({ code: `SGR${Math.floor(10000 + Math.random() * 89999)}`, from: selectedSgrOrigin.name, to: selectedSgrDestination.name, fare: sgrFare.fare * sgrPax, cls: sgrClass === "first" ? "First class" : "Economy", pax: sgrPax, coach: `Coach ${String.fromCharCode(65 + Math.floor(Math.random() * 6))}`, seats: Array.from({ length: sgrPax }, () => Math.floor(1 + Math.random() * 70)).join(", ") });
+    toast.success("Practice booking made. No payment was taken.");
+  };
 
   useEffect(() => {
     if (tab !== "sgr") return;
@@ -188,7 +214,7 @@ export default function FlyPage() {
     const paths: Coordinate[][] = tab === "sgr" || tab === "domestic" ? lines : lines.map(line => flightArc(line[0], line[line.length - 1]));
     // A slower route preview lets travellers notice each attraction as the marker reaches it.
     const stops = paths.map((path, index) => animateRoute(map, `fly-anim-${index}`, path, {
-      color: tab === "sgr" ? "#d97706" : "#16a34a", kind: tab === "sgr" ? "train" : "plane", seconds: tab === "sgr" ? 42 : tab === "domestic" ? 55 : 30,
+      color: tab === "sgr" ? "#d97706" : "#16a34a", kind: tab === "sgr" ? "train" : "plane", seconds: tab === "sgr" ? 110 : tab === "domestic" ? 55 : 30,
       sights: sightsAlongPath(path, tab === "sgr" ? 25 : 45, 5).map(item => ({ ...item, onOpen: sight => setLocation(`/explore?sight=${encodeURIComponent(sight.id)}`) })),
     }));
     if (tab !== "sgr" && lines.length) {
@@ -209,8 +235,26 @@ export default function FlyPage() {
       const lons = points.map(point => point[0]), lats = points.map(point => point[1]);
       mapRef.current.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], 72);
     }
-    return () => stops.forEach(stop => stop());
-  }, [map, tab, sgrRoute, sgrStations, selectedFlight, touristDestination, selectedSgrOrigin, selectedSgrDestination, sgrOriginId, sgrDestinationId]);
+    const stationMarkers: maplibregl.Marker[] = [];
+    if (tab === "sgr") {
+      allRouteStations.forEach(station => {
+        const dot = document.createElement("button");
+        dot.type = "button"; dot.setAttribute("aria-label", `${station.name} station`);
+        dot.style.cssText = "width:18px;height:18px;border-radius:50%;background:#d97706;border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.5);cursor:pointer;padding:0";
+        const box = document.createElement("div");
+        box.style.cssText = "font:600 12px system-ui;color:#172033;min-width:150px";
+        box.innerHTML = `<b>${station.name.replace(/</g, "&lt;")}</b><div style="margin:4px 0 6px;color:#475569">SGR station · stop ${station.sequence_number ?? ""}</div>`;
+        for (const [label, fn] of [["Board here", () => setSgrOriginId(station.id)], ["Alight here", () => setSgrDestinationId(station.id)]] as const) {
+          const b = document.createElement("button"); b.textContent = label;
+          b.style.cssText = "margin-right:6px;padding:5px 9px;border:0;border-radius:8px;background:#d97706;color:#fff;font:700 11px system-ui;cursor:pointer";
+          b.onclick = () => fn(); box.appendChild(b);
+        }
+        dot.addEventListener("click", ev => { ev.stopPropagation(); new maplibregl.Popup({ offset: 14, closeButton: true }).setLngLat([station.longitude, station.latitude]).setDOMContent(box).addTo(map); });
+        stationMarkers.push(new maplibregl.Marker({ element: dot }).setLngLat([station.longitude, station.latitude]).addTo(map));
+      });
+    }
+    return () => { stops.forEach(stop => stop()); stationMarkers.forEach(m => m.remove()); };
+  }, [map, tab, sgrRoute, allRouteStations, sgrStations, selectedFlight, touristDestination, selectedSgrOrigin, selectedSgrDestination, sgrOriginId, sgrDestinationId]);
 
 
 
@@ -250,11 +294,27 @@ export default function FlyPage() {
             <p style={{ color: "var(--muted2)", fontSize: ".58rem", marginTop: 5 }}>{sgrRoute.operator}{sgrRoute.source_updated_at ? ` · updated ${new Date(sgrRoute.source_updated_at).toLocaleDateString()}` : ""}{sgrRoute.source_url ? <> · <a href={sgrRoute.source_url} target="_blank" rel="noopener noreferrer" style={{ color: "var(--ready)" }}>source</a></> : ""}</p>
             <div style={{ position: "relative", margin: "9px 0" }}><Search size={13} style={{ position: "absolute", left: 11, top: "50%", transform: "translateY(-50%)", color: "var(--ready)" }} /><input data-page-search className="finput" style={{ paddingLeft: 32 }} placeholder="Search SGR stations…" value={stationQuery} onChange={event => setStationQuery(event.target.value)} /></div>
             <div className="card" style={{ padding: 10, display: "grid", gap: 8 }}><p className="sec-label">Choose your SGR journey</p><label>Board at<select className="finput" value={selectedSgrOrigin?.id ?? ""} onChange={event => setSgrOriginId(event.target.value)}>{allRouteStations.map(station => <option key={station.id} value={station.id}>{station.name}</option>)}</select></label><label>Alight at<select className="finput" value={selectedSgrDestination?.id ?? ""} onChange={event => setSgrDestinationId(event.target.value)}>{allRouteStations.map(station => <option key={station.id} value={station.id}>{station.name}</option>)}</select></label><p style={{ fontSize: ".57rem", color: "var(--muted2)" }}>The map highlights the sourced track between these stations only.</p><div>{routeStations.map(station => <button key={station.id} onClick={() => setSgrDestinationId(station.id)} style={{ display: "flex", alignItems: "center", gap: 7, padding: "6px 0", width: "100%", textAlign: "left", color: "var(--white)", background: "transparent", border: 0, borderBottom: "1px solid var(--border)", cursor: "pointer" }}><MapPin size={12} style={{ color: station.id === sgrDestinationId ? "var(--go)" : "var(--ready)" }} /><span style={{ flex: 1, fontSize: ".63rem" }}>{station.name}</span><small style={{ color: "var(--muted2)" }}>Alight</small></button>)}</div></div>
+            <div className="card" style={{ padding: 10, marginTop: 8, display: "grid", gap: 8 }}>
+              <p className="sec-label">Book your seat</p>
+              <div className="tab-row">{(["economy", "first"] as const).map(c => <button key={c} className={`pill${sgrClass === c ? " on" : ""}`} onClick={() => setSgrClass(c)}>{c === "first" ? "First class" : "Economy"}</button>)}</div>
+              <label>Passengers<select className="finput" value={sgrPax} onChange={e => setSgrPax(Number(e.target.value))}>{[1, 2, 3, 4, 5, 6].map(n => <option key={n} value={n}>{n}</option>)}</select></label>
+              <div className="ios-glass" style={{ padding: 9, display: "flex", justifyContent: "space-between", alignItems: "center" }}><span style={{ fontSize: ".62rem", color: "var(--muted2)" }}>{selectedSgrOrigin?.name} to {selectedSgrDestination?.name} · about {sgrFare.km} km</span><b style={{ color: "var(--ready)", fontFamily: "var(--font-mono)" }}>{sgrFare.fare ? `KES ${(sgrFare.fare * sgrPax).toLocaleString()}` : "—"}</b></div>
+              <button className="btn btn-go" style={{ width: "100%", justifyContent: "center" }} onClick={bookSgr}><Ticket size={14} /> Book (practice)</button>
+              {sgrBooked && <div className="card" style={{ padding: 10, borderColor: "var(--go)" }}><b style={{ fontSize: ".7rem", color: "var(--go)" }}>Booked · {sgrBooked.code}</b><p style={{ fontSize: ".62rem", color: "var(--muted2)", marginTop: 4, lineHeight: 1.5 }}>{sgrBooked.from} to {sgrBooked.to} · {sgrBooked.cls} · {sgrBooked.pax} passenger{sgrBooked.pax > 1 ? "s" : ""}<br />{sgrBooked.coach}, seat {sgrBooked.seats} · KES {sgrBooked.fare.toLocaleString()}</p></div>}
+              <button className="btn btn-ghost" style={{ width: "100%", justifyContent: "center" }} onClick={() => setSgrPosterOpen(true)}><ImageIcon size={14} /> SGR page and timetable poster</button>
+              {sgrRoute.source_url && <a className="btn btn-ghost" href={sgrRoute.source_url} target="_blank" rel="noopener noreferrer" style={{ justifyContent: "center", textDecoration: "none" }}>Book on the official Kenya Railways site</a>}
+            </div>
             <div className="card" style={{ padding: 10, marginTop: 8 }}><p className="sec-label">Published departures</p>{sgrSchedules.filter(schedule => schedule.route_id === sgrRoute.id).map(schedule => <div key={schedule.id} style={{ padding: "8px 0", borderBottom: "1px solid var(--border)" }}><b style={{ fontSize: ".67rem" }}>{schedule.train_code} · {stationName(schedule.origin_station_id)} → {stationName(schedule.destination_station_id)}</b><p style={{ color: "var(--muted2)", fontSize: ".59rem", marginTop: 4 }}>{new Date(schedule.departure_at).toLocaleString()} – {new Date(schedule.arrival_at).toLocaleTimeString()}{schedule.fare_kes !== null ? ` · KES ${Number(schedule.fare_kes).toLocaleString()}` : ""}</p><small style={{ fontSize: ".54rem", color: "var(--muted2)" }}>Source refreshed {new Date(schedule.source_updated_at).toLocaleDateString()} · <a href={schedule.source_url} target="_blank" rel="noopener noreferrer" style={{ color: "var(--ready)" }}>source</a></small></div>)}{!sgrSchedules.some(schedule => schedule.route_id === sgrRoute.id) && <p style={{ color: "var(--muted2)", fontSize: ".6rem", marginTop: 6 }}>No timetable published yet.</p>}</div>
           </> : <div className="ios-glass" style={{ padding: 12, color: "var(--muted2)", fontSize: ".68rem" }}>SGR route and station information will appear here when published.</div>}
           <div className="ios-glass" style={{ padding: 9, marginTop: 8, display: "flex", gap: 7, color: "var(--muted2)", fontSize: ".56rem", lineHeight: 1.45 }}><AlertTriangle size={12} style={{ color: "var(--ready)", flexShrink: 0 }} />Train times shown only when officially published.</div>
         </>}
       </div>
     </section>
+    <PosterModal onClose={() => setSgrPosterOpen(false)} poster={sgrPosterOpen ? {
+      id: "sgr-madaraka", icon: TrainFront, title: "Madaraka Express (SGR)", subtitle: "Nairobi to Mombasa by train", imageUrls: sgrPosterUrls,
+      summary: "Kenya's standard gauge railway between Nairobi and Mombasa, with stops at Athi River, Emali, Mtito Andei, Voi, Miasenyi, Mariakani and Miritini.",
+      facts: [{ icon: TrainFront, label: "Classes", text: "Economy and First class" }, { icon: MapPin, label: "Stations", text: "Nairobi, Athi River, Emali, Mtito Andei, Voi, Miasenyi, Mariakani, Miritini, Mombasa" }],
+      note: "Practice fares only. Confirm times and prices on the official Kenya Railways booking site.",
+    } : null} />
   </div>;
 }

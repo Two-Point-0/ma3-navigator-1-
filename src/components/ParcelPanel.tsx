@@ -21,11 +21,13 @@ interface Props {
   routeStops: Record<string, string[]>;
   stops: Record<string, [string, number, number]>;
   onRoutePicked: (routeId: string | null) => void;
+  /** Tells the map which two stops the parcel travels between so matatus on that stretch are shown. */
+  onLegChosen?: (leg: { routeId: string; fromId: string; toId: string } | null) => void;
 }
 
 /** Parcel delivery by matatu: pick route + pickup stop + drop-off stop, receiver gets a code.
  *  Stage 1 only: listing and requesting. No payment is taken. */
-export default function ParcelPanel({ routes, routeStops, stops, onRoutePicked }: Props) {
+export default function ParcelPanel({ routes, routeStops, stops, onRoutePicked, onLegChosen }: Props) {
   const [routeId, setRouteId] = useState("");
   const [pickup, setPickup] = useState("");
   const [dropoff, setDropoff] = useState("");
@@ -78,6 +80,12 @@ export default function ParcelPanel({ routes, routeStops, stops, onRoutePicked }
     return Math.round((60 + km * 8 + extra) / 10) * 10;
   }, [pickup, dropoff, size, stops]);
 
+  useEffect(() => {
+    if (routeId && pickup && dropoff && pickup !== dropoff) onLegChosen?.({ routeId, fromId: pickup, toId: dropoff });
+    else onLegChosen?.(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routeId, pickup, dropoff]);
+  useEffect(() => () => { onLegChosen?.(null); onRoutePicked(null); }, []); // leaving the tab clears the map
   const pick = (r: RouteLite) => { setRouteId(r.id); setPickup(""); setDropoff(""); setRouteQuery(`${r.sn} · ${r.ln}`); onRoutePicked(r.id); };
   const ready = !!route && !!pickup && !!dropoff && pickup !== dropoff && receiver.trim().length > 1 && /^[0-9+ ]{9,15}$/.test(phone.trim());
 
@@ -88,7 +96,7 @@ export default function ParcelPanel({ routes, routeStops, stops, onRoutePicked }
       const code = String(Math.floor(100000 + Math.random() * 900000));
       setOneTimeCodes(current => ({ ...current, [id]: code }));
       setParcels(current => [{ id, routeId: route.id, routeName: `${route.sn} ${route.ln}`, pickup: stopName(pickup), dropoff: stopName(dropoff), receiver: receiver.trim(), phone: phone.trim(), size, fee, code: "", status: "requested", createdAt: Date.now() }, ...current]);
-      toast.success("Demo parcel added. The sample route and vehicles are shown on the map; no driver was contacted.");
+      toast.success("Parcel request sent. Watch the matatus on your route on the map.");
       setPickup(""); setDropoff(""); setReceiver(""); setPhone("");
       return;
     }
@@ -122,7 +130,7 @@ export default function ParcelPanel({ routes, routeStops, stops, onRoutePicked }
     <div>
       <div className="ios-glass" style={{ padding: 10, marginBottom: 10 }}>
         <p style={{ fontSize: ".67rem", fontWeight: 700, color: "var(--ready)" }}>Request a matatu parcel delivery</p>
-        <p style={{ marginTop: 4, fontSize: ".59rem", color: "var(--muted2)", lineHeight: 1.45 }}>Choose the route, pickup and drop-off stops, then request a demo pickup. No payment is taken.</p>
+        <p style={{ marginTop: 4, fontSize: ".59rem", color: "var(--muted2)", lineHeight: 1.45 }}>Pick a route, a pickup stop and a drop-off stop. A matatu heading your way will carry it.</p>
       </div>
 
       <label>Route
@@ -161,7 +169,7 @@ export default function ParcelPanel({ routes, routeStops, stops, onRoutePicked }
             <div className="tab-row">{SIZES.map(s => <button key={s.id} className={`pill${size === s.id ? " on" : ""}`} onClick={() => setSize(s.id)}>{s.label}</button>)}</div>
           </div>
           <div className="ios-glass" style={{ padding: 9, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ fontSize: ".62rem", color: "var(--muted2)" }}>Estimated fee (demo, pay the driver later)</span>
+            <span style={{ fontSize: ".62rem", color: "var(--muted2)" }}>Estimated fee</span>
             <b style={{ color: "var(--ready)", fontFamily: "var(--font-mono)" }}>{fee ? `KES ${fee}` : "—"}</b>
           </div>
           <button className="btn btn-go" disabled={!ready} onClick={request} style={{ opacity: ready ? 1 : .5, width: "100%" }}><Send size={14} /> Request parcel pickup</button>
@@ -182,7 +190,7 @@ export default function ParcelPanel({ routes, routeStops, stops, onRoutePicked }
                 <p style={{ fontSize: ".6rem", color: "var(--muted2)", margin: "5px 0" }}>{p.pickup} → {p.dropoff} · for {p.receiver} · estimated KES {p.fee}</p>
                 {p.status === "requested" && (
                   <>
-                    {oneTimeCodes[p.id] && <p style={{ fontSize: ".6rem", margin: "0 0 6px" }}>One-time receiver code · share privately: <b style={{ fontFamily: "var(--font-mono)", letterSpacing: ".15em", color: "var(--ready)" }}>{oneTimeCodes[p.id]}</b></p>}
+                    {oneTimeCodes[p.id] && <p style={{ fontSize: ".6rem", margin: "0 0 6px" }}>Receiver code, share it only with the receiver: <b style={{ fontFamily: "var(--font-mono)", letterSpacing: ".15em", color: "var(--ready)" }}>{oneTimeCodes[p.id]}</b></p>}
                     <button className="btn btn-stop" aria-label="Cancel parcel" onClick={() => void cancelRequest(p.id)}><X size={13} /> Cancel unassigned request</button>
                   </>
                 )}
@@ -192,7 +200,7 @@ export default function ParcelPanel({ routes, routeStops, stops, onRoutePicked }
         </div>
       )}
       {loadingParcels && <p style={{ color: "var(--muted2)", fontSize: ".62rem", marginTop: 10 }}>Loading your parcel requests…</p>}
-      {!loadingParcels && parcels.length === 0 && <p style={{ color: "var(--muted2)", fontSize: ".62rem", marginTop: 10 }}>No parcel requests yet. Choose a route above to try the demo.</p>}
+      {!loadingParcels && parcels.length === 0 && <p style={{ color: "var(--muted2)", fontSize: ".62rem", marginTop: 10 }}>No parcels yet. Pick a route above to send one.</p>}
     </div>
   );
 }

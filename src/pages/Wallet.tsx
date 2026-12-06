@@ -1,14 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { toast } from "sonner";
-import { ArrowDownLeft, ArrowUpRight, ChevronLeft, Delete, Download, Gauge, History, Landmark, Loader2, QrCode, Route as RouteIcon, Smartphone, Wallet as WalletIcon } from "lucide-react";
+import { ArrowDownLeft, Check, ArrowUpRight, ChevronLeft, Delete, Download, Gauge, History, Landmark, Loader2, QrCode, Route as RouteIcon, Smartphone, Wallet as WalletIcon } from "lucide-react";
 import { useWallet } from "@/lib/wallet";
 import { normaliseKenyanPhone, requestStkPush } from "@/lib/mpesa";
 import { APP_MODE } from "@/lib/appMode";
 import { supabase } from "@/lib/supabase";
 import { topRoute, useNickname } from "@/lib/account";
 
-type Panel = "home" | "load" | "statement" | "gauge" | "tap" | "stage" | "till";
+type Panel = "home" | "load" | "statement" | "gauge" | "tap" | "stage" | "till" | "send" | "paybill" | "airtime" | "withdraw" | "sacco";
+const SACCOS = ["Rongai Matatu SACCO (demo)", "Thika Road Travellers SACCO (demo)", "Umoja Riders SACCO (demo)"];
+/** The bank-style services. Each one asks for a number (or till/paybill/agent), an amount and sometimes an account. */
+const SVC: Partial<Record<Panel, { title: string; first: string; firstHint: string; acct?: string; label: (a: string, b: string) => string; done: string }>> = {
+  send: { title: "Send money", first: "Receiver phone", firstHint: "07XX XXX XXX", label: a => `Sent to ${a}`, done: "sent" },
+  paybill: { title: "Pay bill", first: "Paybill number", firstHint: "e.g. 888880", acct: "Account number", label: (a, b) => `Paybill ${a} acc ${b || "-"}`, done: "paid" },
+  airtime: { title: "Buy airtime", first: "Phone number", firstHint: "07XX XXX XXX", label: a => `Airtime for ${a}`, done: "airtime sent" },
+  withdraw: { title: "Withdraw cash", first: "Agent number", firstHint: "Agent / store no.", label: a => `Withdraw at agent ${a}`, done: "ready, collect cash" },
+};
+const KEY_LETTERS: Record<string, string> = { "2": "ABC", "3": "DEF", "4": "GHI", "5": "JKL", "6": "MNO", "7": "PQRS", "8": "TUV", "9": "WXYZ" };
 const AVG_FARE = 60; // KES, rough Nairobi matatu fare used only for the gauge hint
 const AMOUNTS = [100, 200, 500, 1000];
 const LIMITS = [200, 500, 1000, 0];
@@ -50,7 +59,10 @@ export default function WalletPage() {
   const [phase, setPhase] = useState<"idle" | "out" | "in">("idle");
   const [method, setMethod] = useState<"mpesa" | "bank">("mpesa");
   const [filter, setFilter] = useState<"all" | "in" | "out">("all");
-  const [field, setField] = useState<"phone" | "amount">("phone");
+  const [field, setField] = useState<"phone" | "amount" | "acct">("phone");
+  const [acct, setAcct] = useState("");
+  const [saccoPick, setSaccoPick] = useState(0);
+  const [savings, setSavings] = useState<Record<string, number>>(() => { try { return JSON.parse(localStorage.getItem("ma3_sacco_savings") ?? "{}"); } catch { return {}; } });
   const [phone, setPhone] = useState("");
   const [amountText, setAmountText] = useState("500");
   const [stage, setStage] = useState<"form" | "waiting" | "pending" | "done">("form");
@@ -90,7 +102,8 @@ export default function WalletPage() {
     setSpin(n => n + 1);
     if (next === panel) return;
     setPanel(next); setDemoStep(0); setDemoMsg(""); setBusy(false);
-    if (next === "load" || next === "till") setField(next === "till" ? "amount" : "phone");
+    if (next === "load" || next === "till" || next === "sacco" || SVC[next]) setField(next === "till" || next === "sacco" ? "amount" : "phone");
+    if (SVC[next]) { setPhone(""); setAcct(""); }
     const calm = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     if (calm) { setShown(next); return; }
     setPhase("out");
@@ -107,16 +120,17 @@ export default function WalletPage() {
     }, 1100);
   };
   const needDemo = (next: Panel) => {
-    if (APP_MODE.realPayments && (next === "tap" || next === "stage" || next === "till")) { toast("Coming soon"); return; }
+    if (APP_MODE.realPayments && (next === "tap" || next === "stage" || next === "till" || next === "sacco" || SVC[next])) { toast("Coming soon"); return; }
     go(next);
   };
 
   const press = (key: string) => {
     try { navigator.vibrate?.(8); } catch { /* not supported */ }
     setSpin(n => n + 1);
-    if (panel !== "load" && panel !== "till") { go("load"); setPhone(key === "back" ? "" : key); return; }
-    if (key === "back") { field === "phone" ? setPhone(v => v.slice(0, -1)) : setAmountText(v => v.slice(0, -1)); return; }
-    if (field === "phone") setPhone(v => (v.length < 13 ? v + key : v));
+    if (panel !== "load" && panel !== "till" && panel !== "sacco" && !SVC[panel]) { go("load"); setPhone(key === "back" ? "" : key); return; }
+    if (key === "back") { field === "phone" ? setPhone(v => v.slice(0, -1)) : field === "acct" ? setAcct(v => v.slice(0, -1)) : setAmountText(v => v.slice(0, -1)); return; }
+    if (field === "acct") setAcct(v => (v.length < 14 ? v + key : v));
+    else if (field === "phone") setPhone(v => (v.length < 13 ? v + key : v));
     else setAmountText(v => (v.length < 6 ? (v === "0" ? key : v + key) : v));
   };
 
@@ -173,6 +187,28 @@ export default function WalletPage() {
     toast("Statement downloaded");
   };
 
+  /** YES on the windscreen: confirm whatever the selected button asked for. NO: back to the balance. */
+  const svc = SVC[panel];
+  const svcReady = !!svc && demoStep !== 9 && phone.trim().length >= 3 && amountOk && (!svc.acct || acct.length > 0);
+  const yes = () => {
+    if (svc) {
+      if (!svcReady) { setField(phone.trim().length < 3 ? "phone" : svc.acct && !acct ? "acct" : "amount"); toast("Fill in the highlighted box first."); return; }
+      if (charge(value, svc.label(phone.trim(), acct))) toast.success(`KES ${value.toLocaleString()} ${svc.done} (demo)`);
+      return;
+    }
+    if (panel === "sacco") { saveSacco(); return; }
+    if (panel === "load") plate.act();
+  };
+  const saveSacco = () => {
+    if (!amountOk) { toast("Enter an amount first."); return; }
+    const name = SACCOS[saccoPick];
+    if (charge(value, `SACCO savings · ${name}`)) {
+      const next = { ...savings, [name]: (savings[name] ?? 0) + value }; setSavings(next);
+      try { localStorage.setItem("ma3_sacco_savings", JSON.stringify(next)); } catch { /* ignore */ }
+      toast.success(`KES ${value.toLocaleString()} saved to ${name}`);
+    }
+  };
+  const showYesNo = (panel === "sacco" && demoStep !== 9) || (!!svc && demoStep !== 9) || (panel === "load" && stage === "form");
   const rowsShown = history.filter(h => filter === "all" || (filter === "in" ? h.amount >= 0 : h.amount < 0)).slice(0, 30);
   const totalIn = history.filter(h => h.amount >= 0).reduce((n, h) => n + h.amount, 0);
   const totalOut = history.filter(h => h.amount < 0).reduce((n, h) => n + Math.abs(h.amount), 0);
@@ -183,6 +219,7 @@ export default function WalletPage() {
     if (panel === "load") return method === "bank"
       ? { top: "BANK · DEMO", text: amountOk ? `I'VE PAID · KES ${value.toLocaleString()}` : "ENTER AMOUNT", act: confirmBank, off: stage !== "form" }
       : { top: "KDG · 111M · NAIROBI", text: valid ? `SEND · KES ${value.toLocaleString()}` : msisdn === null ? "ENTER NUMBER" : "ENTER AMOUNT", act: sendMpesa, off: stage !== "form" };
+    if (SVC[panel]) return { top: "KDG · 111M · NAIROBI", text: SVC[panel]!.title.toUpperCase(), act: yes, off: false };
     return { top: "KDG · 111M · NAIROBI", text: "LOAD WALLET", act: () => go("load"), off: false };
   })();
 
@@ -263,7 +300,9 @@ export default function WalletPage() {
           
           
           
-          <path className="l-r" d="M54 682H336L341 727H49Z" />
+          <path className="l-a" strokeWidth="3" d="M44 664H346M40 672H350" />
+          <path className="l-g" strokeWidth="2.4" d="M96 479 92 662M193 479V662M290 479 298 662" />
+          <path className="l-r" strokeWidth="2.4" d="M54 682H336L341 727H49Z" />
           <path className="l-a" d="M59 688H331L335 721H55Z" />
           <circle className="l-g" cx="67" cy="704" r="3" />
           <circle className="l-g" cx="323" cy="704" r="3" />
@@ -301,7 +340,7 @@ export default function WalletPage() {
           <div className={`mw-wscontent ${phase === "out" ? "wipe-out" : phase === "in" ? "wipe-in" : ""}`}>
             {shown !== "home" && (
               <div className="mw-ws-top">
-                <span>{{ home: "", load: "Load wallet", statement: "Statement", gauge: "Fuel gauge · limits", tap: "Tap pay", stage: "Auto-stage", till: "Till / QR" }[shown]}</span>
+                <span>{{ home: "", load: "Deposit", statement: "Past trips", gauge: "Gauge · limits", tap: "Tap pay", stage: "Auto-stage", till: "Till / QR", send: "Send money", paybill: "Pay bill", airtime: "Buy airtime", withdraw: "Withdraw", sacco: "SACCO savings" }[shown]}</span>
                 <button type="button" className="mw-link" onClick={() => go("home")}>← Balance</button>
               </div>
             )}
@@ -330,6 +369,22 @@ export default function WalletPage() {
             {shown === "load" && stage === "waiting" && <div className="mw-ws-msg"><Loader2 size={26} style={{ color: "var(--ready)", animation: "spin3 1s linear infinite" }} /><b>Check your phone</b><span>Waiting for the M-Pesa prompt to be confirmed…</span></div>}
             {shown === "load" && stage === "pending" && <div className="mw-ws-msg"><b style={{ color: "var(--ready)" }}>Payment still pending</b><span>{message}</span><button type="button" className="mw-chip" style={{ flex: "none", padding: "7px 14px" }} disabled={!pendingTopupId} onClick={() => pendingTopupId && void watchTopup(pendingTopupId)}>Check status</button></div>}
             {shown === "load" && stage === "done" && <div className="mw-ws-msg"><b style={{ color: "var(--go)" }}>✓ {message}</b><button type="button" className="mw-chip on" style={{ flex: "none", padding: "7px 14px" }} onClick={finish}>Done</button></div>}
+
+            {SVC[shown] && (() => { const d = SVC[shown]!; return demoStep === 9 ? <div className="mw-ws-msg"><b style={{ color: okColor(demoMsg) }}>{demoMsg}</b></div> : <>
+              <div className="mw-fields" style={{ gridTemplateColumns: d.acct ? "1fr 1fr" : "1fr 1fr" }}>
+                <button type="button" className={`mw-field${field === "phone" ? " on" : ""}`} onClick={() => setField("phone")}><small>{d.first}</small><b>{phone || d.firstHint}</b></button>
+                {d.acct ? <button type="button" className={`mw-field${field === "acct" ? " on" : ""}`} onClick={() => setField("acct")}><small>{d.acct}</small><b>{acct || "Account"}</b></button> : null}
+                <button type="button" className={`mw-field${field === "amount" ? " on" : ""}`} onClick={() => setField("amount")} style={d.acct ? { gridColumn: "1 / -1" } : undefined}><small>Amount (KES)</small><b>{Number(amountText || 0).toLocaleString()}</b></button>
+              </div>
+              <div className="mw-chips">{AMOUNTS.map(a => <button key={a} type="button" className={`mw-chip${String(a) === amountText ? " on" : ""}`} onClick={() => { setAmountText(String(a)); setField("amount"); }}>{a.toLocaleString()}</button>)}</div>
+            </>; })()}
+
+            {shown === "sacco" && (demoStep === 9 ? <div className="mw-ws-msg"><b style={{ color: okColor(demoMsg) }}>{demoMsg}</b></div> : <>
+              <div className="mw-chips">{SACCOS.map((n, i) => <button key={n} type="button" className={`mw-chip${saccoPick === i ? " on" : ""}`} style={{ fontSize: ".5rem" }} onClick={() => setSaccoPick(i)}>{n.replace(" (demo)", "").replace(" SACCO", "")}</button>)}</div>
+              <p className="mw-sub" style={{ marginTop: 3 }}>Saved here: <b className="in">KES {(savings[SACCOS[saccoPick]] ?? 0).toLocaleString()}</b>{savings[SACCOS[saccoPick]] ? " · member" : " · YES joins and saves"}</p>
+              <div className="mw-fields" style={{ gridTemplateColumns: "1fr" }}><button type="button" className="mw-field on"><small>Save amount (KES)</small><b>{Number(amountText || 0).toLocaleString()}</b></button></div>
+              <div className="mw-chips">{AMOUNTS.map(a => <button key={a} type="button" className={`mw-chip${String(a) === amountText ? " on" : ""}`} onClick={() => setAmountText(String(a))}>{a.toLocaleString()}</button>)}</div>
+            </>)}
 
             {shown === "statement" && (
               <>
@@ -392,20 +447,20 @@ export default function WalletPage() {
           <div className={`mw-wiper ${phase}`} aria-hidden="true" />
         </div>
 
-        {/* ── dashboard buttons: choose what the windscreen shows ── */}
+        {/* ── YES / NO on the windscreen: confirm or cancel the selected action ── */}
+        {showYesNo && (
+          <div className="mw-yn" role="group" aria-label="Confirm or cancel">
+            <button type="button" className="mw-yes" onClick={yes}><Check size={13} /> YES</button>
+            <button type="button" className="mw-no" onClick={() => go("home")}>NO</button>
+          </div>
+        )}
+
+        {/* ── dashboard buttons: the one you pick lights up below the windscreen ── */}
         <div className="mw-dash" role="toolbar" aria-label="Wallet actions">
-          {([["load", "Load", WalletIcon], ["tap", "Pay", Smartphone], ["stage", "Stage", RouteIcon], ["till", "Till/QR", QrCode]] as const).map(([k, t, Icon], i) => (
-            <button key={k} type="button" className={`mw-dbtn mw-dbtn-${["g", "r", "a", "g"][i]}${panel === k ? " on" : ""}`} onClick={() => needDemo(k)} aria-pressed={panel === k}><Icon size={14} /><span>{t}</span></button>
+          {([["load", "Deposit"], ["send", "Send"], ["paybill", "Pay bill"], ["till", "Till/QR"], ["airtime", "Airtime"], ["withdraw", "Withdraw"], ["tap", "Tap pay"], ["stage", "Stage"], ["statement", "Past trips"], ["gauge", "Limits"], ["sacco", "SACCO"]] as const).map(([k, t], i) => (
+            <button key={k} type="button" className={`mw-dbtn mw-dbtn-${["g", "r", "a"][i % 3]}${panel === k ? " on" : ""}`} onClick={() => needDemo(k)} aria-pressed={panel === k}><span>{t}</span></button>
           ))}
         </div>
-
-        {/* ── side mirrors = buttons ── */}
-        <button className={`mw-mirror mw-mirror-l${panel === "statement" ? " on" : ""}`} onClick={() => go("statement")} aria-label="Rear view: statement of past transactions" aria-pressed={panel === "statement"}>
-          <History size={15} /><span className="mw-vt">Past</span><small className="mw-vt">Trips</small>
-        </button>
-        <button className={`mw-mirror mw-mirror-r${panel === "gauge" ? " on" : ""}`} onClick={() => go("gauge")} aria-label="Fuel gauge and spending limit" aria-pressed={panel === "gauge"}>
-          <Gauge size={15} /><span className="mw-vt">Gauge</span><small className="mw-vt">Limits</small>
-        </button>
 
         {/* ── grille = dial pad: 12 real buttons laid over the drawn grille cells ── */}
         <div className="mw-keys2" role="group" aria-label="Dial pad">
@@ -416,7 +471,7 @@ export default function WalletPage() {
             return (
               <button key={k} type="button" className="mw-k" aria-label={k === "back" ? "Delete" : k} onClick={() => press(k)} disabled={!padOn}
                 style={{ left: `${(L + c * w + 2) / 3.9}%`, top: `${(y0 + 2) / 8}%`, width: `${(w - 4) / 3.9}%`, height: `${(y1 - y0 - 4) / 8}%` }}>
-                <em>{k === "back" ? <Delete size={17} /> : k}</em>
+                <em>{k === "back" ? <Delete size={17} /> : k}{KEY_LETTERS[k] ? <small>{KEY_LETTERS[k]}</small> : null}</em>
               </button>
             );
           })}

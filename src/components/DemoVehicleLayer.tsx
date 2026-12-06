@@ -223,7 +223,17 @@ export default function DemoVehicleLayer({ map, legs, onStatus }: Props) {
   }, [map]);
 
   useEffect(() => () => { markers.current.forEach(m => m.remove()); markers.current.clear(); popup.current?.remove(); }, []);
-  useEffect(() => { if (!routeKey) popup.current?.remove(); }, [routeKey]);
+  useEffect(() => {
+    if (routeKey) return;
+    popup.current?.remove();
+    markers.current.forEach(m => m.remove()); markers.current.clear();
+  }, [routeKey]);
+  // Switching to another route starts fresh: old vehicles go before new ones load.
+  useEffect(() => {
+    setRows([]);
+    markers.current.forEach(m => m.remove()); markers.current.clear();
+    popup.current?.remove();
+  }, [routeKey]);
 
   const rivals = card ? rows.filter(other => other.route_id === card.route_id && other.id !== card.id) : [];
   return <>
