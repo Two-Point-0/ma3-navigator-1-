@@ -223,121 +223,23 @@ export default function WalletPage() {
     return { top: "KDG · 111M · NAIROBI", text: "LOAD WALLET", act: () => go("load"), off: false };
   })();
 
+  const LIGHTS: [Panel, string, typeof Download][] = [["load", "Deposit", Download], ["send", "Send", ArrowUpRight], ["paybill", "Pay bill", Landmark], ["till", "Till/QR", QrCode], ["airtime", "Airtime", Smartphone], ["withdraw", "Withdraw", ArrowDownLeft], ["tap", "Tap pay", WalletIcon], ["stage", "Stage", RouteIcon], ["sacco", "SACCO", Landmark]];
+  const lastTx = history[0];
   return (
-    <div className="mw-screen">
+    <div className="mw-screen mx-screen">
       <button className="mw-back" onClick={back} aria-label="Back"><ChevronLeft size={18} /></button>
       <span className="mw-badge">{fav ? fav.code : APP_MODE.realPayments ? "LIVE" : "R-111"}</span>
-      <div className="mw-stage">
-        {/* ── the matatu front, line art only, in the three app colours ── */}
-        <svg className={`mw-svg${alertKind ? " " + alertKind : ""}${busy || stage === "waiting" ? " busy" : ""}`} viewBox="0 0 390 800" preserveAspectRatio="none" aria-hidden="true">
-          <defs>
-            <pattern id="amber-diamond-mesh" width="12" height="12" patternUnits="userSpaceOnUse"><path className="l-a" strokeWidth="0.65" d="M0 0 12 12M12 0 0 12" /></pattern>
-            <clipPath id="grille-clip"><path d="M63 470H327L350 669H40Z" /></clipPath>
-          </defs>
-          <rect width="390" height="800" fill="#000" />
-          <g strokeWidth="1.5">
-          <path className="l-g" d="M75 48Q195 35 315 48Q338 55 342 91H48Q52 55 75 48Z" />
-          <path className="l-a" d="M108 46H282M122 52H268" />
-          <path className="l-g" d="M103 22H287" />
-          <path className="l-a" d="M126 29H264" />
-          <path className="l-g" d="M103 57H135M147 57H178M190 57H221M233 57H264M276 57H287" />
-          <circle className="l-g mw-led" style={{ animationDelay: "0.72s" }} cx="118" cy="22" r="4" />
-          <circle className="l-a mw-led" style={{ animationDelay: "0.48s" }} cx="144" cy="22" r="4" />
-          <circle className="l-r mw-led" style={{ animationDelay: "0.24s" }} cx="170" cy="22" r="4" />
-          <circle className="l-g mw-led" style={{ animationDelay: "0.00s" }} cx="196" cy="22" r="4" />
-          <circle className="l-a mw-led" style={{ animationDelay: "0.60s" }} cx="222" cy="22" r="4" />
-          <circle className="l-r mw-led" style={{ animationDelay: "0.36s" }} cx="248" cy="22" r="4" />
-          <circle className="l-g mw-led" style={{ animationDelay: "0.12s" }} cx="274" cy="22" r="4" />
-          
-          
-          
-          
-          
-          <path className="l-a" d="M65 63H325L335 91H55Z" />
-          <path className="l-r" d="M71 68H319L326 86H64Z" />
-          
-          
-          <path className="l-g mw-body" d="M84 48Q48 52 47 115L45 690Q42 716 16 731" /><path className="l-g mw-body" d="M306 48Q342 52 343 115L345 690Q348 716 374 731" />
-          <path className="l-g" d="M57 119V733M333 119V733" />
-          <path className="l-a" d="M66 94H324M66 359V393M324 359V393" />
-          
-          <path className="l-g" d="M50 146 36 153M50 345 36 338M340 146 354 153M340 345 354 338" />
-          <path className="l-a" d="M44 154 35 160M346 154 355 160" />
-          <rect className="l-a" x="5" y="143" width="39" height="224" rx="18" />
-          <rect className="l-g" x="10" y="149" width="29" height="212" rx="14" />
-          <rect className="l-a" x="346" y="143" width="39" height="224" rx="18" />
-          <rect className="l-g" x="351" y="149" width="29" height="212" rx="14" />
-          <circle className="l-g" cx="24.5" cy="345" r="3" />
-          <circle className="l-g" cx="365.5" cy="345" r="3" />
-          
-          <rect className="l-g" x="47" y="107" width="296" height="251" rx="17" />
-          <path className="l-a" d="M58 120H332M58 346H332" />
-          <path className="l-r" d="M120 109 94 206M274 109l24 67" opacity=".22" />
-          
-          
-          <path className="l-g" d="M53 414H132M258 414H337" />
-          <path className="l-a" d="M58 419H127M263 419H332" />
-          <circle className="l-a" cx="75" cy="429" r="14" />
-          <circle className="l-g" cx="75" cy="429" r="9" />
-          <circle className="l-r mw-led" style={{ animationDelay: "0.00s" }} cx="75" cy="429" r="4" />
-          <circle className="l-a" cx="118" cy="429" r="14" />
-          <circle className="l-g" cx="118" cy="429" r="9" />
-          <circle className="l-r mw-led" style={{ animationDelay: "0.45s" }} cx="118" cy="429" r="4" />
-          <circle className="l-a" cx="272" cy="429" r="14" />
-          <circle className="l-g" cx="272" cy="429" r="9" />
-          <circle className="l-r mw-led" style={{ animationDelay: "0.30s" }} cx="272" cy="429" r="4" />
-          <circle className="l-a" cx="315" cy="429" r="14" />
-          <circle className="l-g" cx="315" cy="429" r="9" />
-          <circle className="l-r mw-led" style={{ animationDelay: "0.00s" }} cx="315" cy="429" r="4" />
-          <path className="l-r" d="M84 452H120M270 452H306" />
-          
-          <path className="l-a" d="M63 470H327L350 669H40Z" />
-          <path className="l-g" d="M72 479H318L338 659H52Z" />
-          <path d="M58 479H332L344 661H46Z" fill="url(#amber-diamond-mesh)" clipPath="url(#grille-clip)" opacity="0.64" />
-          <path className="l-a" d="M62 525H332M57 571H337M51 617H343" />
-          <path className="l-g" d="M151 477 144 662M239 477 247 662" />
-          
-          
-          
-          
-          <path className="l-a" strokeWidth="3" d="M44 664H346M40 672H350" />
-          <path className="l-g" strokeWidth="2.4" d="M96 479 92 662M193 479V662M290 479 298 662" />
-          <path className="l-r" strokeWidth="2.4" d="M54 682H336L341 727H49Z" />
-          <path className="l-a" d="M59 688H331L335 721H55Z" />
-          <circle className="l-g" cx="67" cy="704" r="3" />
-          <circle className="l-g" cx="323" cy="704" r="3" />
-          
-          <path className="l-r" d="M48 729Q55 704 81 697M342 729Q335 704 309 697" />
-          <path className="l-g" d="M49 730Q53 711 75 705M341 730Q337 711 315 705" />
-          <path className="l-g" strokeWidth="2.6" d="M30 727H360Q374 727 376 741V782Q376 794 360 794H30Q14 794 14 782V741Q14 727 30 727Z" />
-          <path className="l-r" strokeWidth="2" d="M44 690 22 727M346 690 368 727" />
-          <path className="l-a" strokeWidth="2" d="M56 690 38 727M334 690 352 727" />
-          <path className="l-a" strokeWidth="2" d="M30 788H360" />
-          <path className="l-a" strokeWidth="2.2" d="M38 735H352Q366 735 366 747V772Q366 782 352 782H38Q24 782 24 772V747Q24 735 38 735Z" />
-          <circle className="l-r" cx="44" cy="758" r="9" />
-          <circle className="l-a" cx="44" cy="758" r="4" />
-          <circle className="l-g" cx="346" cy="758" r="9" />
-          <circle className="l-a" cx="346" cy="758" r="4" />
-          <circle className="l-r mw-led" style={{ animationDelay: "0.40s" }} cx="112" cy="758" r="4" />
-          <circle className="l-a mw-led" style={{ animationDelay: "0.60s" }} cx="153" cy="758" r="4" />
-          <circle className="l-g mw-led" style={{ animationDelay: "0.00s" }} cx="195" cy="758" r="4" />
-          <circle className="l-r mw-led" style={{ animationDelay: "0.40s" }} cx="237" cy="758" r="4" />
-          <circle className="l-a mw-led" style={{ animationDelay: "0.60s" }} cx="278" cy="758" r="4" />
-          
-          <path className="l-r" strokeWidth="2" d="M60 770 86 782M330 770 304 782" />
-          
-          <path className="l-g" d="M19 798H127M263 798H371" />
-          <path className="l-a" d="M141 798H181M209 798H249" />
-          <path className="l-r" d="M185 798H205" />
-          <path className="l-r" d="M70 407Q128 399 195 406T320 406" opacity=".6" />
-          <path className="l-a" d="M70 410Q128 402 195 409T320 409" opacity=".6" />
-          </g>
-          <text x="195" y="793" textAnchor="middle" fontSize="7" fontWeight="700" fill="#8b93a0" fontFamily="JetBrains Mono, monospace" letterSpacing="2.2" opacity="0">.</text>
-        </svg>
-
-        {/* ── windscreen: clear glass; shows only what you picked ── */}
-        <div className="mw-windscreen">
-          <div className={`mw-wscontent ${phase === "out" ? "wipe-out" : phase === "in" ? "wipe-in" : ""}`}>
+      <div className={`mx-cab${alertKind ? " " + alertKind : ""}${busy || stage === "waiting" ? " busy" : ""}`}>
+        <div className="mx-roof" aria-hidden="true">{["g", "a", "r", "g", "a", "r", "g"].map((c, i) => <i key={i} className={`mx-led ${c}`} style={{ animationDelay: `${i * 0.12}s` }} />)}</div>
+        <div className="mx-top">
+          <button type="button" className={`mx-mirror mx-mirror-l${panel === "statement" ? " on" : ""}`} onClick={() => needDemo("statement")} aria-label="Past trips: check your statement">
+            <span className="mx-glass-scan" aria-hidden="true" />
+            <History size={17} />
+            <b className="mx-vt">Past trips</b>
+            <small>{lastTx ? `${lastTx.amount >= 0 ? "+" : "−"}${Math.abs(lastTx.amount)}` : "none"}</small>
+          </button>
+          <div className="mx-windscreen mw-windscreen">
+            <div className={`mw-wscontent ${phase === "out" ? "wipe-out" : phase === "in" ? "wipe-in" : ""}`}>
             {shown !== "home" && (
               <div className="mw-ws-top">
                 <span>{{ home: "", load: "Deposit", statement: "Past trips", gauge: "Gauge · limits", tap: "Tap pay", stage: "Auto-stage", till: "Till / QR", send: "Send money", paybill: "Pay bill", airtime: "Buy airtime", withdraw: "Withdraw", sacco: "SACCO savings" }[shown]}</span>
@@ -350,21 +252,17 @@ export default function WalletPage() {
             )}
 
             {shown === "load" && stage === "form" && (
-              <>
+              <div className="mx-topup">
                 <div className="mw-seg"><button type="button" className={method === "mpesa" ? "on" : ""} onClick={() => { setMethod("mpesa"); setField("phone"); }}><Smartphone size={12} /> M-Pesa</button><button type="button" className={method === "bank" ? "on" : ""} onClick={() => { setMethod("bank"); setField("amount"); }}><Landmark size={12} /> Bank</button></div>
+                <small className="mx-top-label">{method === "mpesa" ? "Top up via M-Pesa" : "Top up from your bank"}</small>
+                <button type="button" className={`mx-amt${field === "amount" ? " on" : ""}`} onClick={() => setField("amount")} aria-label="Amount to load"><span>KES</span><b>{Number(amountText || 0).toLocaleString()}</b></button>
                 {method === "mpesa" ? (
-                  <div className="mw-fields">
-                    <button type="button" className={`mw-field${field === "phone" ? " on" : ""}`} onClick={() => setField("phone")}><small>M-Pesa number</small><b>{phone || "07XX XXX XXX"}</b></button>
-                    <button type="button" className={`mw-field${field === "amount" ? " on" : ""}`} onClick={() => setField("amount")}><small>Amount</small><b>{Number(amountText || 0).toLocaleString()}</b></button>
-                  </div>
+                  <button type="button" className={`mx-phone${field === "phone" ? " on" : ""}`} onClick={() => setField("phone")}>{phone ? phone.replace(/^(\d{4})(\d+?)(\d{3})$/, "$1 ··· $3") : "Tap, then type your number"}</button>
                 ) : (
-                  <>
-                    <p className="mw-sub" style={{ marginTop: 6 }}>Pay from your bank app to Paybill <b>400200</b>, account <b>MA3-WALLET</b>. {APP_MODE.realPayments ? "" : "Demo: no real transfer is made."}</p>
-                    <div className="mw-fields" style={{ gridTemplateColumns: "1fr" }}><button type="button" className="mw-field on"><small>Amount (KES)</small><b>{Number(amountText || 0).toLocaleString()}</b></button></div>
-                  </>
+                  <p className="mw-sub" style={{ textAlign: "center" }}>Pay from your bank app to Paybill <b>400200</b>, account <b>MA3-WALLET</b>. {APP_MODE.realPayments ? "" : "Demo: no real transfer is made."}</p>
                 )}
-                <div className="mw-chips">{AMOUNTS.map(a => <button key={a} type="button" className={`mw-chip${String(a) === amountText ? " on" : ""}`} onClick={() => { setAmountText(String(a)); setField("amount"); }}>{a.toLocaleString()}</button>)}</div>
-              </>
+                <div className="mx-quick">{[50, 100, 250, 500].map((a, i) => <button key={a} type="button" className={`mx-q mx-q${i}`} onClick={() => { setAmountText(String(Math.min(150000, (Number(amountText) || 0) + a))); setField("amount"); }}><i>+</i>{a}</button>)}<button type="button" className="mx-q mx-clear" onClick={() => { setAmountText(""); setField("amount"); }}>Clear</button></div>
+              </div>
             )}
             {shown === "load" && stage === "waiting" && <div className="mw-ws-msg"><Loader2 size={26} style={{ color: "var(--ready)", animation: "spin3 1s linear infinite" }} /><b>Check your phone</b><span>Waiting for the M-Pesa prompt to be confirmed…</span></div>}
             {shown === "load" && stage === "pending" && <div className="mw-ws-msg"><b style={{ color: "var(--ready)" }}>Payment still pending</b><span>{message}</span><button type="button" className="mw-chip" style={{ flex: "none", padding: "7px 14px" }} disabled={!pendingTopupId} onClick={() => pendingTopupId && void watchTopup(pendingTopupId)}>Check status</button></div>}
@@ -444,45 +342,46 @@ export default function WalletPage() {
               </div>
             )}
           </div>
-          <div className={`mw-wiper ${phase}`} aria-hidden="true" />
+            {showYesNo && (
+              <div className="mw-yn" role="group" aria-label="Confirm or cancel">
+                <button type="button" className="mw-yes" onClick={yes}><Check size={13} /> YES</button>
+                <button type="button" className="mw-no" onClick={() => go("home")}>NO</button>
+              </div>
+            )}
+            <div className={`mw-wiper ${phase}`} aria-hidden="true" />
+          </div>
+          <button type="button" className={`mx-mirror mx-mirror-r${panel === "gauge" ? " on" : ""}`} onClick={() => needDemo("gauge")} aria-label="Gauge and limits: check your balance level">
+            <span className="mx-glass-scan" aria-hidden="true" />
+            <Gauge size={17} />
+            <b className="mx-vt">Gauge · limits</b>
+            <small>≈{rides} rides</small>
+          </button>
         </div>
 
-        {/* ── YES / NO on the windscreen: confirm or cancel the selected action ── */}
-        {showYesNo && (
-          <div className="mw-yn" role="group" aria-label="Confirm or cancel">
-            <button type="button" className="mw-yes" onClick={yes}><Check size={13} /> YES</button>
-            <button type="button" className="mw-no" onClick={() => go("home")}>NO</button>
-          </div>
-        )}
-
-        {/* ── dashboard buttons: the one you pick lights up below the windscreen ── */}
-        <div className="mw-dash" role="toolbar" aria-label="Wallet actions">
-          {([["load", "Deposit"], ["send", "Send"], ["paybill", "Pay bill"], ["till", "Till/QR"], ["airtime", "Airtime"], ["withdraw", "Withdraw"], ["tap", "Tap pay"], ["stage", "Stage"], ["statement", "Past trips"], ["gauge", "Limits"], ["sacco", "SACCO"]] as const).map(([k, t], i) => (
-            <button key={k} type="button" className={`mw-dbtn mw-dbtn-${["g", "r", "a"][i % 3]}${panel === k ? " on" : ""}`} onClick={() => needDemo(k)} aria-pressed={panel === k}><span>{t}</span></button>
+        <div className="mx-lights" role="toolbar" aria-label="Wallet actions">
+          {LIGHTS.map(([k, t, Icon], i) => (
+            <button key={k} type="button" className={`mx-light t${i % 3}${panel === k ? " on" : ""}`} onClick={() => needDemo(k)} aria-pressed={panel === k}>
+              <span className="mx-lens"><Icon size={19} strokeWidth={2.4} /></span>
+              <small>{t}</small>
+            </button>
           ))}
         </div>
 
-        {/* ── grille = dial pad: 12 real buttons laid over the drawn grille cells ── */}
-        <div className="mw-keys2" role="group" aria-label="Dial pad">
-          {KEYS.map((k, i) => {
-            const r = Math.floor(i / 3), c = i % 3;
-            const y0 = [479, 525, 571, 617][r], y1 = [525, 571, 617, 659][r];
-            const t = ((y0 + y1) / 2 - 479) / 180, L = 72 - 20 * t, R = 318 + 20 * t, w = (R - L) / 3;
-            return (
-              <button key={k} type="button" className="mw-k" aria-label={k === "back" ? "Delete" : k} onClick={() => press(k)} disabled={!padOn}
-                style={{ left: `${(L + c * w + 2) / 3.9}%`, top: `${(y0 + 2) / 8}%`, width: `${(w - 4) / 3.9}%`, height: `${(y1 - y0 - 4) / 8}%` }}>
-                <em>{k === "back" ? <Delete size={17} /> : k}{KEY_LETTERS[k] ? <small>{KEY_LETTERS[k]}</small> : null}</em>
+        <div className="mx-grille" role="group" aria-label="Dial pad">
+          <span className="mx-badge3" aria-hidden="true" key={spin}>3</span>
+          <div className="mx-keys">
+            {KEYS.map((k, i) => (
+              <button key={k} type="button" className={`mx-key k${i % 3}`} aria-label={k === "back" ? "Delete" : k} onClick={() => press(k)} disabled={!padOn}>
+                <em>{k === "back" ? <Delete size={20} /> : k}{KEY_LETTERS[k] ? <small>{KEY_LETTERS[k]}</small> : null}</em>
               </button>
-            );
-          })}
+            ))}
+          </div>
         </div>
 
-        {/* ── number plate = main action ── */}
-        <button className="mw-plate" onClick={plate.act} disabled={plate.off} aria-label={plate.text}>
-          <small>{plate.top}</small><b>{plate.text}</b>
+        <button className="mx-plate" onClick={plate.act} disabled={plate.off} aria-label={plate.text}>
+          <small>{plate.top}</small><b><i className="dot g" />{plate.text}<i className="dot r" /></b>
         </button>
-
-        <span key={spin} className={`mw-three${spin ? " spin" : ""}`} aria-hidden="true">3</span>
+        <div className="mx-bumper" aria-hidden="true"><i className="r" /><i /><i className="a" /><i /><i className="g" /><i /><i className="r" /></div>
       </div>
     </div>
   );

@@ -257,7 +257,7 @@ export default function ExplorePage() {
   return <div style={{ position: "relative", height: "calc(100dvh - var(--top-h) - var(--nav-h))", marginTop: "-12px", overflow: "hidden" }}>
     <MapLibreView ref={mapRef} center={NAIROBI} zoom={13} height="100%" borderRadius={0} onLoad={handleMapLoad} />
     <div style={{ position: "absolute", top: 10, left: 10, right: 10, zIndex: 50 }}>
-      <PageTabs label="Explore sections" tone={tabTone} active={tab ?? ""} tabs={TABS} onChange={setSection} />
+      <PageTabs title="Explore" TitleIcon={MapPin} label="Explore sections" tone={tabTone} active={tab ?? ""} tabs={TABS} onChange={setSection} />
     </div>
     <button aria-label={is3D ? "Switch to 2D map" : "Switch to 3D map"} onClick={() => setIs3D(value => !value)} style={{ position: "absolute", right: 12, top: 66, zIndex: 40, width: 40, height: 40, borderRadius: 12, border: "1px solid var(--border2)", background: "rgba(8,8,16,.82)", color: "var(--ready)", display: "grid", placeItems: "center" }}><Box size={17} /></button>
 

@@ -30,9 +30,8 @@ const AdminPage = lazy(() => import("@/pages/Admin"));
 const NotFound = lazy(() => import("@/pages/NotFound"));
 
 const NAV_ITEMS = [
-  { href: "/ma3", label: "Ma3", Icon: Bus },
-  { href: "/ndai", label: "Ndai", Icon: Car },
-  { href: "/driver", label: "Drive", Icon: Navigation },
+  { href: "/ma3", label: "Matatu", Icon: Bus },
+  { href: "/ndai", label: "Ride", Icon: Car },
   { href: "/fly", label: "Fly", Icon: Plane },
   { href: "/", label: "Home", Icon: Home },
   { href: "/market", label: "Market", Icon: Store },
@@ -81,13 +80,14 @@ function TopBar() {
 
 function BottomNav() {
   const [location] = useLocation();
-  const role = localStorage.getItem("ma3_user_role");
-  const visibleItems = NAV_ITEMS.filter(item => item.href !== "/driver" || role === "matatu-driver" || role === "carpool-driver" || role === "tour-driver");
+  const visibleItems = NAV_ITEMS;
+  // Map pages: the icons float over the map. Every other page gets a solid black bar so the icons can always be seen.
+  const onMap = ["/ma3", "/ndai", "/fly", "/market", "/explore", "/mirth"].some(path => location.startsWith(path));
   const isActive = (href: string) =>
     href === "/" ? location === "/" || location === "" : location.startsWith(href);
 
   return (
-    <nav className="bottom-nav">
+    <nav className={`bottom-nav${onMap ? "" : " bottom-nav-solid"}`}>
       {visibleItems.map(({ href, label, Icon }) => {
         const active = isActive(href);
         return (

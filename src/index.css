@@ -494,3 +494,139 @@ html.map-locked, html.map-locked body { overflow: hidden; height: 100%; overscro
 .mw-k em { gap: 0; }
 .mw-k small { position: absolute; bottom: -1px; font: 700 .36rem var(--font-mono); letter-spacing: .12em; color: #fbbf24; opacity: .85; }
 .mw-mirror { display: none !important; }
+
+/* ── Page title + centred buttons on the six map pages ── */
+.page-tabs-wrap { display:flex; flex-direction:column; align-items:center; width:100%; max-width:440px; margin:0 auto; }
+.page-title { display:flex; align-items:center; justify-content:center; gap:7px; margin:0 0 6px; padding:3px 12px; border-radius:99px; background:rgba(8,8,16,.55); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); color:#fff; }
+.page-title h2 { font-family:var(--font-display); font-size:.9rem; font-weight:900; letter-spacing:.14em; text-transform:uppercase; margin:0; }
+.page-title svg { color:var(--ready); }
+.page-title small { display:none; }
+.page-tabs-wrap .page-tabs { width:100%; justify-content:center; }
+
+/* ── Bottom menu: floating over map pages, solid black everywhere else ── */
+.bottom-nav-solid { left:0; right:0; bottom:0; height:calc(62px + env(safe-area-inset-bottom,0px)); padding:0 6px env(safe-area-inset-bottom,0px); background:#000; border-top:1px solid rgba(255,255,255,.12); pointer-events:auto; }
+
+/* ── Ndai tab: light, Uber-style sheet ── */
+.bpanel.uber-sheet { background:#fff !important; color:#111; backdrop-filter:none; -webkit-backdrop-filter:none; border-color:#e2e2e2; box-shadow:0 -10px 40px rgba(0,0,0,.35); }
+.bpanel.uber-sheet::before { display:none; }
+.bpanel.uber-sheet .handle.sheet-grip::after { background:#bdbdbd; }
+.bpanel.uber-sheet .uber-x { background:#f3f3f3; border-color:#e2e2e2; color:#111; }
+.uber .finput { background:#fff; color:#111; border:1px solid #e2e2e2; border-radius:8px; font-size:.86rem; }
+.uber .finput::placeholder { color:#7a7a7a; }
+.uber div[style*="#0c0c18"] { background:#fff !important; border-color:#e2e2e2 !important; box-shadow:0 8px 24px rgba(0,0,0,.18); }
+.uber div[style*="#0c0c18"] button { color:#111 !important; }
+.uber div[style*="#0c0c18"] button span { color:#111 !important; }
+.uber button[type="button"] { background:#fff !important; color:#111 !important; border-color:#e2e2e2 !important; }
+
+/* ── Nairobi Tycoon: tall board on portrait, wide board on landscape, centre carries the live game info ── */
+.tycoon-board.tall { width: min(100%, calc(100dvh - 150px) * 8 / 14) !important; }
+.tycoon-board.wide { width: min(100%, calc((100dvh - 90px) * 14 / 8)) !important; }
+.tycoon-city { gap: 6px; padding: 8px !important; overflow-y: auto; justify-content: flex-start !important; }
+.tycoon-city .tycoon-scorebar { width: 100%; padding: 6px 9px; }
+.tycoon-city .tycoon-message { width: 100%; font-size: .72rem; min-height: 0; }
+.tycoon-city svg { flex-shrink: 0; }
+.tycoon-board.wide .tycoon-city svg { display: none; }
+.tycoon-center-turn { font-size: .66rem; }
+.tycoon-player-cash span { font-size: .6rem; }
+@media (orientation: landscape) and (min-width: 560px) {
+  .tycoon-game-layout { grid-template-columns: minmax(0, 1fr) minmax(220px, 260px); }
+  .tycoon-board.wide { align-self: center; justify-self: center; }
+}
+
+/* ── Game pad ── */
+.dpad { display:grid; grid-template-areas:". u ." "l c r" ". d ."; grid-template-columns:repeat(3,72px); grid-template-rows:repeat(3,64px); gap:6px; justify-content:center; margin:14px auto 4px; touch-action:manipulation; user-select:none; -webkit-user-select:none; }
+.dpad-key { border-radius:50%; width:72px; height:64px; border-radius:22px; border:2px solid var(--k); color:#fff; background:radial-gradient(circle at 50% 28%, color-mix(in srgb,var(--k) 55%,#0b1020), #0b1020 78%); box-shadow:0 0 14px color-mix(in srgb,var(--k) 55%,transparent), inset 0 2px 0 rgba(255,255,255,.22), 0 6px 0 color-mix(in srgb,var(--k) 40%,#000); display:grid; place-items:center; cursor:pointer; transition:transform .06s, box-shadow .06s; touch-action:manipulation; }
+.dpad-key:active { transform:translateY(5px); box-shadow:0 0 22px var(--k), inset 0 2px 0 rgba(255,255,255,.18), 0 1px 0 color-mix(in srgb,var(--k) 40%,#000); }
+.dpad-key.amber { --k:#f59e0b; } .dpad-key.green { --k:#22c55e; } .dpad-key.red { --k:#ef4444; }
+.dpad-hub { align-self:center; justify-self:center; width:44px; height:44px; border-radius:50%; display:grid; place-items:center; font:900 1.1rem var(--font-display); color:var(--ready); border:2px solid var(--ready); box-shadow:0 0 12px rgba(245,158,11,.5); background:#0b1020; }
+@media (orientation: landscape) and (max-height: 520px) { .dpad { grid-template-columns:repeat(3,64px); grid-template-rows:repeat(3,52px); } .dpad-key { width:64px; height:52px; } }
+
+/* ── Bigger, chunkier buttons inside every game ── */
+.game-shell .btn { min-height:46px; padding:10px 18px; border-radius:14px; font-weight:800; font-size:.78rem; letter-spacing:.02em; box-shadow:0 4px 0 rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.18); transition:transform .06s, box-shadow .06s; touch-action:manipulation; }
+.game-shell .btn:active { transform:translateY(3px); box-shadow:0 1px 0 rgba(0,0,0,.45); }
+.game-shell .btn-ghost { border:1.5px solid rgba(245,179,1,.55); background:linear-gradient(160deg,rgba(245,179,1,.16),rgba(15,23,42,.85)); color:#ffe9a8; }
+
+/* ═════════ Wallet v2: the matatu front, built with real buttons ═════════ */
+.mx-screen { display:block !important; overflow-y:auto; padding:56px 0 18px; background:#06080a; }
+.mx-cab { position:relative; width:min(96vw, 440px); margin:0 auto; padding:26px 12px 14px; border:2px solid #22c55e; border-radius:34px 34px 22px 22px; background:linear-gradient(180deg,#07100b,#05070a 40%); box-shadow:0 0 22px rgba(34,197,94,.22), inset 0 0 30px rgba(245,158,11,.06); }
+.mx-cab::before { content:""; position:absolute; inset:5px; border:1.5px solid rgba(245,158,11,.55); border-radius:30px 30px 18px 18px; pointer-events:none; }
+.mx-roof { position:absolute; top:-9px; left:50%; transform:translateX(-50%); display:flex; gap:12px; padding:0 14px; background:#06080a; }
+.mx-led { width:11px; height:11px; border-radius:50%; border:2px solid currentColor; color:#22c55e; animation:mw-chase 1.5s ease-in-out infinite; }
+.mx-led.a { color:#f59e0b; } .mx-led.r { color:#ef4444; }
+.mx-cab.ok .mx-led, .mx-cab.ok .mx-light .mx-lens { color:#22c55e; box-shadow:0 0 12px #22c55e; }
+.mx-cab.fail { animation:mw-flash .45s 3; }
+.mx-top { position:relative; display:grid; grid-template-columns:54px 1fr 54px; gap:8px; align-items:stretch; }
+.mx-windscreen.mw-windscreen { position:relative; left:auto; top:auto; width:auto; height:auto; min-height:280px; padding:12px 12px 10px; border:2px solid #22c55e; border-radius:12px 12px 6px 6px; background:radial-gradient(120% 90% at 50% 0%,rgba(34,197,94,.10),#02060a 70%); }
+.mx-windscreen .mw-wscontent { min-height:250px; }
+.mx-windscreen .mw-ws-top { margin-bottom:6px; }
+.mx-windscreen .mw-balance-big { font-size:clamp(2rem,10vw,2.8rem); }
+.mx-windscreen .mw-yn { position:static; display:flex; gap:10px; justify-content:center; margin-top:8px; }
+.mx-windscreen .mw-yn button { min-width:96px; min-height:44px; }
+
+/* mirrors: they "check" something. A scan line sweeps the glass and live numbers sit in it */
+.mx-mirror { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; padding:10px 0; border-radius:26px; border:2px solid #f59e0b; background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(245,158,11,.05) 40%,#04080c); color:#fde68a; cursor:pointer; overflow:hidden; box-shadow:0 0 12px rgba(245,158,11,.3), inset 0 0 14px rgba(255,255,255,.07); }
+.mx-mirror-r { border-color:#22c55e; color:#bbf7d0; box-shadow:0 0 12px rgba(34,197,94,.3), inset 0 0 14px rgba(255,255,255,.07); }
+.mx-mirror.on { box-shadow:0 0 22px currentColor, inset 0 0 18px rgba(255,255,255,.12); }
+.mx-glass-scan { position:absolute; left:0; right:0; height:34%; background:linear-gradient(180deg,transparent,rgba(255,255,255,.22),transparent); animation:mx-scan 3.2s ease-in-out infinite; pointer-events:none; }
+.mx-mirror-r .mx-glass-scan { animation-delay:1.6s; }
+@keyframes mx-scan { 0% { top:-35%; } 100% { top:100%; } }
+.mx-vt { writing-mode:vertical-rl; transform:rotate(180deg); font:800 .62rem var(--font-mono); letter-spacing:.14em; text-transform:uppercase; }
+.mx-mirror small { font:800 .6rem var(--font-mono); color:#fff; }
+
+/* headlights: round LED lenses, like the many lamps on a nganya */
+.mx-lights { display:grid; grid-template-columns:repeat(5,1fr); gap:10px 4px; margin:16px 0 14px; justify-items:center; }
+.mx-lights .mx-light:nth-child(n+6) { transform:translateX(50%); }
+.mx-light { display:grid; justify-items:center; gap:5px; background:transparent; border:0; cursor:pointer; color:#e5e7eb; padding:0; touch-action:manipulation; }
+.mx-light small { font:700 .56rem var(--font); letter-spacing:.02em; color:rgba(255,255,255,.78); white-space:nowrap; }
+.mx-lens { width:54px; height:54px; border-radius:50%; display:grid; place-items:center; border:3px solid var(--c); color:#fff; background:radial-gradient(circle at 38% 32%,#ffffff 0%,color-mix(in srgb,var(--c) 70%,#fff) 14%,color-mix(in srgb,var(--c) 45%,#101418) 55%,#06080a 100%); box-shadow:0 0 0 3px #0b0f12, 0 0 10px color-mix(in srgb,var(--c) 55%,transparent), inset 0 -6px 10px rgba(0,0,0,.45); transition:box-shadow .15s, transform .08s; }
+.mx-lens svg { color:#0a0a0a; filter:drop-shadow(0 0 1px rgba(255,255,255,.6)); }
+.mx-light.t0 { --c:#fbbf24; } .mx-light.t1 { --c:#22c55e; } .mx-light.t2 { --c:#ef4444; }
+.mx-light:active .mx-lens { transform:scale(.92); }
+.mx-light.on .mx-lens { box-shadow:0 0 0 3px #0b0f12, 0 0 26px var(--c), 0 0 52px color-mix(in srgb,var(--c) 70%,transparent), inset 0 -6px 10px rgba(0,0,0,.25); animation:mx-pulse 1.2s ease-in-out infinite; }
+.mx-light.on small { color:#fff; text-shadow:0 0 8px var(--c); }
+@keyframes mx-pulse { 50% { filter:brightness(1.25); } }
+
+/* grille keypad: phone-style keys with letters */
+.mx-grille { position:relative; clip-path:polygon(5% 0,95% 0,100% 100%,0 100%); padding:30px 22px 16px; background:#f59e0b; }
+.mx-grille::before { content:""; position:absolute; inset:2px; clip-path:polygon(5% 0,95% 0,100% 100%,0 100%); background:#05080a; background-image:linear-gradient(45deg,rgba(245,158,11,.22) 1px,transparent 1px),linear-gradient(-45deg,rgba(245,158,11,.22) 1px,transparent 1px); background-size:12px 12px; }
+.mx-badge3 { position:absolute; left:50%; top:3px; transform:translateX(-50%); width:30px; height:30px; border-radius:50%; display:grid; place-items:center; border:2.5px solid #ef4444; background:#0b0f12; color:#f59e0b; font:900 .95rem var(--font-display); z-index:2; animation:mw-spin3d .55s ease-in-out; }
+.mx-keys { position:relative; z-index:1; display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+.mx-key { height:54px; border-radius:12px; border:2px solid var(--kc); background:rgba(7,10,14,.9); color:#fff; display:grid; place-items:center; cursor:pointer; box-shadow:inset 0 0 8px color-mix(in srgb,var(--kc) 30%,transparent); touch-action:manipulation; }
+.mx-key em { font-style:normal; font:800 1.3rem var(--font-mono); display:flex; align-items:baseline; gap:4px; }
+.mx-key small { font:700 .5rem var(--font); color:var(--kc); letter-spacing:.06em; }
+.mx-key.k0 { --kc:#38bdf8; } .mx-key.k1 { --kc:#ef4444; } .mx-key.k2 { --kc:#f59e0b; }
+.mx-key:active { background:color-mix(in srgb,var(--kc) 35%,#05080a); transform:scale(.95); }
+.mx-key:disabled { opacity:.45; }
+
+/* number plate and bumper */
+.mx-plate { display:grid; gap:2px; width:100%; margin:14px 0 10px; padding:9px 10px; border-radius:10px; border:2px solid #f59e0b; background:#0b0f12; color:#fbbf24; cursor:pointer; text-align:center; }
+.mx-plate small { font:700 .5rem var(--font-mono); letter-spacing:.2em; }
+.mx-plate b { font:800 .95rem var(--font-mono); letter-spacing:.06em; display:flex; justify-content:center; align-items:center; gap:10px; }
+.mx-plate .dot { width:8px; height:8px; border-radius:50%; background:#22c55e; box-shadow:0 0 8px #22c55e; } .mx-plate .dot.r { background:#ef4444; box-shadow:0 0 8px #ef4444; }
+.mx-plate:disabled { opacity:.6; cursor:default; }
+.mx-bumper { display:flex; justify-content:space-between; padding:0 6px; }
+.mx-bumper i { width:14px; height:14px; border-radius:50%; border:2px solid #6b7280; }
+.mx-bumper i.r { border-color:#ef4444; box-shadow:0 0 8px #ef4444; } .mx-bumper i.a { border-color:#f59e0b; box-shadow:0 0 8px #f59e0b; } .mx-bumper i.g { border-color:#22c55e; box-shadow:0 0 8px #22c55e; }
+
+/* top-up screen on the windscreen (modelled on the KES 500 design) */
+.mx-topup { display:grid; gap:8px; justify-items:center; text-align:center; }
+.mx-top-label { color:rgba(233,244,242,.75); font-size:.8rem; }
+.mx-amt { display:flex; align-items:baseline; gap:10px; background:transparent; border:2px solid transparent; border-radius:12px; padding:2px 14px; color:#fff; cursor:pointer; }
+.mx-amt span { color:#22c55e; font:800 1.4rem var(--font-display); } .mx-amt b { font:800 clamp(2.3rem,12vw,3.2rem) var(--font-display); line-height:1; }
+.mx-amt.on { border-color:#f59e0b; box-shadow:0 0 14px rgba(245,158,11,.4); }
+.mx-phone { background:transparent; border:1.5px solid transparent; border-radius:99px; padding:4px 12px; color:#22d3ee; font:700 .78rem var(--font-mono); letter-spacing:.08em; cursor:pointer; }
+.mx-phone.on { border-color:#22d3ee; box-shadow:0 0 12px rgba(34,211,238,.4); }
+.mx-quick { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; width:100%; }
+.mx-q { padding:10px 0; border-radius:8px; border:1.5px solid var(--qc); background:rgba(255,255,255,.03); color:var(--qc); font:800 .86rem var(--font-mono); cursor:pointer; display:grid; justify-items:center; gap:1px; }
+.mx-q i { font-style:normal; font-size:1rem; line-height:1; }
+.mx-q0 { --qc:#22c55e; } .mx-q1 { --qc:#38bdf8; } .mx-q2 { --qc:#f59e0b; } .mx-q3 { --qc:#ef4444; }
+.mx-clear { grid-column:1 / -1; padding:6px 0; --qc:#94a3b8; font-size:.62rem; }
+@media (max-width:360px) { .mx-top { grid-template-columns:46px 1fr 46px; } .mx-lens { width:48px; height:48px; } .mx-key { height:48px; } }
+@media (orientation:landscape) and (max-height:520px) { .mx-cab { width:min(92vw,700px); } .mx-windscreen.mw-windscreen { min-height:200px; } }
+.mx-windscreen.mw-windscreen { min-height:340px; }
+.mx-windscreen .mw-wscontent { flex:1; }
+.mw-seg button { white-space:nowrap; padding-left:10px; padding-right:10px; }
+.mx-windscreen .mw-seg { justify-content:center; }
+.mx-windscreen .mw-seg button { flex:0 0 auto; }
+.mx-windscreen .mw-wscontent { height:auto; flex:1 1 auto; }
+.tycoon-board.tall .tycoon-city { justify-content: space-evenly !important; }

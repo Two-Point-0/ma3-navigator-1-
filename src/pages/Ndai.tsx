@@ -13,6 +13,7 @@ import DemoRidersLayer from "@/components/DemoRidersLayer";
 import { removeLineLayer, removePointLayer, setLineLayer, setPointLayer } from "@/lib/mapLayers";
 import PlacePicker from "@/components/PlacePicker";
 import PageTabs from "@/components/PageTabs";
+import UberRide, { type PayMethod } from "@/components/UberRide";
 import LocalPanel from "@/components/LocalPanel";
 import { TourVanLayer } from "@/components/TourVans";
 import { useSheet } from "@/lib/useSheet";
@@ -25,7 +26,7 @@ const NAIROBI: [number, number] = [-1.2864, 36.8172];
 
 type Tab = "ride" | "carpool" | "delivery" | "tours";
 const NDAI_TABS = [
-  { id: "ride", label: "Ride", Icon: Car },
+  { id: "ride", label: "Ndai", Icon: Car },
   { id: "carpool", label: "Carpool", Icon: Share2 },
   { id: "tours", label: "Tours", Icon: Compass },
 ] as const;
@@ -116,7 +117,7 @@ function buildCarpoolOffers(): CarpoolOffer[] {
 }
 const CARPOOL_OFFERS = buildCarpoolOffers();
 
-type RideStage = "idle" | "searching" | "drivers" | "booked";
+type RideStage = "idle" | "options" | "searching" | "booked" | "rate";
 
 export default function NdaiPage() {
   const [tab, setTab]         = useState<Tab>("ride");
@@ -132,6 +133,7 @@ export default function NdaiPage() {
   const [pickup, setPickup]   = useState(() => startParams.get("pickup") ?? "");
   const [dest, setDest]       = useState(() => startParams.get("dest") ?? "");
   const [driver, setDriver]   = useState<typeof DRIVERS[0] | null>(null);
+  const [payMethod, setPayMethod] = useState<PayMethod>("cash");
   const [demoPath, setDemoPath] = useState<[number, number][] | null>(null);
   const { pay } = useWallet();
   const mapRef = useRef<MapLibreHandle>(null);
@@ -156,8 +158,20 @@ export default function NdaiPage() {
   const [delTo, setDelTo]     = useState("");
   const [delStage, setDelStage] = useState<"idle" | "drafted">("idle");
 
+  const tripKm = useMemo(() => {
+    if (!demoPath || demoPath.length < 2) return 6;
+    let km = 0;
+    for (let i = 1; i < demoPath.length; i++) {
+      const [la1, lo1] = demoPath[i - 1], [la2, lo2] = demoPath[i];
+      const dLa = (la2 - la1) * 111.2, dLo = (lo2 - lo1) * 111.2 * Math.cos(la1 * Math.PI / 180);
+      km += Math.hypot(dLa, dLo);
+    }
+    return Math.max(1.5, km);
+  }, [demoPath]);
+  // Estimates only: a base price for each ride type, rising with the distance. No real driver rates are connected yet.
+  const ridePrices = useMemo(() => Object.fromEntries(RIDE_TYPES.map(r => [r.id, r.id === "ma3" ? 50 : Math.max(r.base, Math.round((r.base * (0.55 + tripKm / 9)) / 10) * 10)])) as Record<string, number>, [tripKm]);
   const selected = RIDE_TYPES.find(r => r.id === rideId)!;
-  const fare = selected.base; // list is ordered cheapest to dearest; estimates only until real drivers are connected
+  const fare = ridePrices[rideId] ?? selected.base; // list is ordered cheapest to dearest; estimates only until real drivers are connected
   const estimatedOfferFuel = estimateFuelCost(offerDistance);
   const estimatedOfferShare = passengerFuelShare(offerDistance, offerSeats);
   const { items: shopItems, selectedBranch: shopBranch } = useShoppingBasket();
@@ -195,10 +209,15 @@ export default function NdaiPage() {
 
   const handleSearch = () => {
     if (!pickup || !dest) { toast("Enter pickup and destination"); return; }
-    if (rideId === "ma3") { compareByMa3(pickup, dest); return; }
     setDemoPath(demoRoute(pickup, dest));
+    setStage("options");
+  };
+
+  const handleRequest = () => {
+    if (rideId === "ma3") { compareByMa3(pickup, dest); return; }
     setStage("searching");
-    setTimeout(() => setStage("drivers"), 1800);
+    const pick = DRIVERS[Math.floor(Math.random() * DRIVERS.length)];
+    setTimeout(() => handleBook(pick), 2200);
   };
 
   const handleBook = (d: typeof DRIVERS[0]) => {
@@ -262,159 +281,33 @@ export default function NdaiPage() {
       <TourVanLayer map={mapReady} active={tab === "tours"} />
       <DemoRidersLayer map={mapReady} />
       <div style={{ position: "absolute", top: 10, left: 10, right: 10, zIndex: 50 }}>
-        <PageTabs label="Ndai sections" active={sheetOpen ? (tab === "delivery" ? "ride" : tab) : ""} tabs={NDAI_TABS} onChange={value => { setTab(value as Tab); sheet.setSnap("full"); setSheetOpen(true); }} />
+        <PageTabs title="Ride" TitleIcon={Car} label="Ride sections" active={sheetOpen ? (tab === "delivery" ? "ride" : tab) : ""} tabs={NDAI_TABS} onChange={value => { setTab(value as Tab); sheet.setSnap("full"); setSheetOpen(true); }} />
       </div>
 
-      {/* ══════ RIDE TAB (amber/yellow-taxi theme) ══════ */}
+      {/* ══════ NDAI TAB: the same flow as Uber (practice mode) ══════ */}
       <AnimatePresence>
-        {sheetOpen && tab === "ride" && stage !== "booked" && (
+        {sheetOpen && tab === "ride" && (
           <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
             transition={{ type: "spring", damping: 28, stiffness: 300 }}
-            {...sheet.panelProps}>
-            <div className="bpanel-head">
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}><button {...sheet.gripProps} /><button className="icon-btn" aria-label="Close panel" onClick={() => setSheetOpen(false)}><X size={14} /></button></div>
+            {...sheet.panelProps} className={`${sheet.panelProps.className ?? ""} uber-sheet`.trim()}>
+            <div className="bpanel-head" style={{ background: "#fff", borderRadius: "22px 22px 0 0" }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}><button {...sheet.gripProps} /><button className="icon-btn uber-x" aria-label="Close panel" onClick={() => setSheetOpen(false)}><X size={14} /></button></div>
             </div>
-            <div className="bpanel-scroll" style={{ paddingBottom: 24 }}>
-            <div style={{ padding: "0 14px 6px" }}><button className="btn btn-ghost" style={{ width: "100%", justifyContent: "center", padding: 8, fontSize: ".66rem" }} onClick={() => setTab("delivery")}><Bike size={13} /> Boda Basket: send my shopping basket by bike</button></div>
-            <div style={{ display: "flex", gap: 8, padding: "6px 14px 10px", overflowX: "auto", scrollbarWidth: "none", scrollSnapType: "x mandatory" }}>
-              {RIDE_TYPES.map(rt => {
-                const active = rideId === rt.id;
-                return (
-                  <button key={rt.id} onClick={() => setRideId(rt.id)}
-                    style={{ minWidth: 104, scrollSnapAlign: "start", display: "flex", flexDirection: "column", alignItems: "center", gap: 4, padding: "8px 14px", borderRadius: 12, flexShrink: 0, background: active ? "rgba(217,119,6,.16)" : "var(--glass)", border: `1.5px solid ${active ? "rgba(217,119,6,.5)" : "var(--border)"}`, cursor: "pointer", transition: ".15s" }}>
-                    <rt.Icon size={18} style={{ color: active ? "var(--ready)" : "var(--muted2)" }} />
-                    <span style={{ fontSize: ".68rem", fontWeight: 700, color: active ? "var(--ready)" : "var(--muted2)" }}>{rt.label}</span>
-                    <span style={{ fontSize: ".55rem", color: "var(--muted)" }}>{rt.desc}</span>
-                    <span style={{ fontSize: ".62rem", fontWeight: 800, fontFamily: "var(--font-mono)", color: active ? "var(--ready)" : "var(--white)" }}>KES {rt.base}</span><span style={{ fontSize: ".5rem", color: "var(--muted)" }}>{rt.eta} min</span>
-                  </button>
-                );
-              })}
+            <div className="bpanel-scroll" style={{ paddingBottom: 12, background: "#fff", display: "flex", flexDirection: "column" }}>
+              <UberRide
+                stage={stage} rides={RIDE_TYPES} rideId={rideId} setRideId={setRideId}
+                prices={ridePrices} km={tripKm}
+                pickup={pickup} setPickup={setPickup} dest={dest} setDest={setDest}
+                recents={POPULAR.map(p => ({ name: p.name }))}
+                driver={driver} payMethod={payMethod} setPayMethod={setPayMethod}
+                demo={APP_MODE.demo || !APP_MODE.realPayments || !APP_MODE.liveTransport}
+                onSearch={handleSearch} onBack={() => { setStage("idle"); setDemoPath(null); }}
+                onRequest={handleRequest} onCancel={handleCancel}
+                onEndTrip={() => setStage("rate")} onDone={handleCancel}
+                onBoda={() => setTab("delivery")} onMa3={() => compareByMa3(pickup || "Nairobi", dest || "CBD Kencom")}
+                onClose={() => setSheetOpen(false)}
+              />
             </div>
-
-            <div style={{ padding: "0 14px 10px", display: "flex", flexDirection: "column", gap: 7 }}>
-              <PlacePicker text={pickup} onText={setPickup} onPlace={place => setPickup(place.name)} color="var(--go)" placeholder="Start: where should we pick you up?" pageSearch />
-              <PlacePicker text={dest} onText={setDest} onPlace={place => setDest(place.name)} color="var(--stop)" placeholder="Stop: where to?" />
-              {!dest && (
-                <div style={{ display: "flex", gap: 5, overflowX: "auto", scrollbarWidth: "none", paddingBottom: 2 }}>
-                  {POPULAR.map(p => (
-                    <button key={p.name} onClick={() => setDest(p.name)}
-                      style={{ display: "flex", alignItems: "center", gap: 5, padding: "6px 12px", borderRadius: 99, background: "var(--glass2)", border: "1px solid var(--border)", color: "var(--muted2)", fontSize: ".65rem", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}>
-                      <p.Icon size={12} />{p.name}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                <div style={{ flex: 1, padding: "8px 12px", borderRadius: 10, background: "var(--glass)", border: "1px solid var(--border2)", display: "flex", gap: 12 }}>
-                  <span style={{ fontSize: ".68rem", color: "var(--muted2)", display: "flex", alignItems: "center", gap: 4 }}>
-                    <Clock size={11} style={{ color: "var(--ready)" }} /> ~{selected.eta} min
-                  </span>
-                  <span style={{ fontSize: ".68rem", color: "var(--ready)", fontFamily: "var(--font-mono)", display: "flex", alignItems: "center", gap: 4 }}>
-                    <Wallet size={11} /> KES {fare}
-                  </span>
-                </div>
-                <button onClick={handleSearch}
-                  style={{ padding: "10px 22px", borderRadius: 12, background: "var(--ready)", border: "none", color: "#000", fontFamily: "var(--font)", fontWeight: 800, fontSize: ".82rem", cursor: "pointer" }}>
-                  Find
-                </button>
-              </div>
-              {dest && <button className="btn btn-ghost" style={{ width: "100%", justifyContent: "center", padding: 8, fontSize: ".64rem" }} onClick={() => compareByMa3(pickup || "Nairobi", dest)}><Navigation size={12} /> Compare this destination by Ma3</button>}
-            </div>
-
-            <AnimatePresence>
-              {stage === "searching" && (
-                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={{ padding: "10px 14px 20px", textAlign: "center" }}>
-                  <div style={{ display: "flex", justifyContent: "center", gap: 6, marginBottom: 8 }}>
-                    {[0, 1, 2].map(i => (
-                      <motion.div key={i} animate={{ y: [0, -8, 0] }} transition={{ repeat: Infinity, duration: 0.7, delay: i * 0.15 }}
-                        style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--ready)" }} />
-                    ))}
-                  </div>
-                  <p style={{ fontSize: ".74rem", color: "var(--muted2)" }}>Finding nearby {selected.label}s…</p>
-                </motion.div>
-              )}
-            </AnimatePresence>
-
-            <AnimatePresence>
-              {stage === "drivers" && (
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} style={{ padding: "4px 14px 20px" }}>
-                  <p className="sec-label" style={{ marginBottom: 8 }}>Nearby Drivers</p>
-                  {DRIVERS.map((d, i) => (
-                    <motion.div key={d.name} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.12 }}
-                      style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", borderRadius: 14, background: "var(--glass)", border: "1px solid var(--border2)", marginBottom: 7 }}>
-                      <div style={{ width: 44, height: 44, borderRadius: 14, background: "rgba(217,119,6,.16)", border: "1.5px solid rgba(217,119,6,.3)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.5rem", flexShrink: 0 }}>
-                        <d.Icon size={22} style={{ color: "var(--ready)" }} />
-                      </div>
-                      <div style={{ flex: 1 }}>
-                        <p style={{ fontWeight: 700, fontSize: ".82rem" }}>{d.name}</p>
-                        <p style={{ fontSize: ".6rem", color: "var(--muted)", fontFamily: "var(--font-mono)" }}>{d.plate}</p>
-                        <div style={{ display: "flex", alignItems: "center", gap: 4, marginTop: 2 }}>
-                          <Star size={10} style={{ color: "var(--ready)", fill: "var(--ready)" }} />
-                          <span style={{ fontSize: ".65rem", color: "var(--ready)", fontWeight: 700 }}>{d.rating}</span>
-                          <span style={{ fontSize: ".6rem", color: "var(--muted)" }}>· {d.eta} min away</span>
-                        </div>
-                      </div>
-                      <div style={{ textAlign: "right" }}>
-                        <p style={{ fontFamily: "var(--font-mono)", fontSize: ".82rem", fontWeight: 700, color: "var(--ready)", marginBottom: 4 }}>KES {fare}</p>
-                        <button onClick={() => handleBook(d)}
-                          style={{ padding: "7px 14px", borderRadius: 99, background: "var(--ready)", border: "none", color: "#000", fontFamily: "var(--font)", fontWeight: 800, fontSize: ".72rem", cursor: "pointer" }}>
-                          Book
-                        </button>
-                      </div>
-                    </motion.div>
-                  ))}
-                </motion.div>
-              )}
-            </AnimatePresence>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Booked ride state */}
-      <AnimatePresence>
-        {sheetOpen && tab === "ride" && stage === "booked" && driver && (
-          <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", damping: 26, stiffness: 300 }}
-            {...sheet.panelProps} style={{ ...sheet.panelProps.style, padding: "0 1rem 2rem" }}>
-            <div className="bpanel-head"><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><button {...sheet.gripProps} /><button className="icon-btn" aria-label="Close panel" onClick={() => setSheetOpen(false)}><X size={14} /></button></div></div>
-            <div style={{ textAlign: "center", marginBottom: 16 }}>
-              <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 260 }}>
-                <CheckCircle size={42} style={{ color: "var(--go)", margin: "0 auto 8px" }} />
-              </motion.div>
-              <p style={{ fontFamily: "var(--font-display)", fontSize: "1.1rem", fontWeight: 900, color: "var(--go)" }}>Driver On The Way</p>
-              <p style={{ fontSize: ".7rem", color: "var(--muted2)", marginTop: 3 }}>ETA ~{driver.eta} min · KES {fare} estimate</p>
-              {(APP_MODE.demo || !APP_MODE.realPayments || !APP_MODE.liveTransport) && <p style={{ fontSize: ".62rem", color: "var(--ready)", marginTop: 4 }}>Practice booking · no driver contacted · no payment taken</p>}
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", borderRadius: 16, background: "var(--glass)", border: "1px solid var(--border2)", marginBottom: 14 }}>
-              <div style={{ width: 52, height: 52, borderRadius: 16, background: "rgba(217,119,6,.16)", border: "1.5px solid rgba(217,119,6,.35)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.6rem", flexShrink: 0 }}>
-                <driver.Icon size={24} style={{ color: "var(--ready)" }} />
-              </div>
-              <div style={{ flex: 1 }}>
-                <p style={{ fontWeight: 700, fontSize: ".9rem" }}>{driver.name}</p>
-                <p style={{ fontSize: ".65rem", color: "var(--muted)", fontFamily: "var(--font-mono)" }}>{driver.plate}</p>
-                <div style={{ display: "flex", alignItems: "center", gap: 4, marginTop: 2 }}>
-                  <Star size={11} style={{ color: "var(--ready)", fill: "var(--ready)" }} />
-                  <span style={{ fontSize: ".7rem", color: "var(--ready)", fontWeight: 700 }}>{driver.rating}</span>
-                </div>
-              </div>
-              <div style={{ display: "flex", gap: 6 }}>
-                <button onClick={() => toast("Calling driver…")} style={{ width: 38, height: 38, borderRadius: 12, background: "rgba(22,163,74,.14)", border: "1px solid rgba(22,163,74,.3)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
-                  <Phone size={15} style={{ color: "var(--go)" }} />
-                </button>
-                <button onClick={() => toast("Opening chat…")} style={{ width: 38, height: 38, borderRadius: 12, background: "rgba(217,119,6,.14)", border: "1px solid rgba(217,119,6,.3)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
-                  <MessageCircle size={15} style={{ color: "var(--ready)" }} />
-                </button>
-              </div>
-            </div>
-            <div style={{ height: 4, borderRadius: 99, background: "var(--glass2)", overflow: "hidden", marginBottom: 14 }}>
-              <motion.div initial={{ width: "0%" }} animate={{ width: "65%" }} transition={{ duration: 2, ease: "easeInOut" }}
-                style={{ height: "100%", borderRadius: 99, background: "linear-gradient(90deg, var(--ready), var(--go))" }} />
-            </div>
-            <button className="btn btn-ghost" style={{ width: "100%", justifyContent: "center", marginBottom: 8 }} onClick={() => compareByMa3(pickup || "Nairobi", dest)}><Navigation size={13} /> Compare this trip by Ma3</button>
-            <button onClick={handleCancel}
-              style={{ width: "100%", padding: 12, borderRadius: 12, background: "rgba(220,38,38,.1)", border: "1px solid rgba(220,38,38,.3)", color: "var(--stop)", fontFamily: "var(--font)", fontWeight: 700, fontSize: ".8rem", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
-              <X size={14} /> Cancel Ride
-            </button>
           </motion.div>
         )}
       </AnimatePresence>

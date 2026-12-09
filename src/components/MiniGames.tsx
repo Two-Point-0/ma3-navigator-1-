@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BusFront, MapPin, Users } from "lucide-react";
+import { BusFront, MapPin, Users } from "lucide-react";
+import DPad from "@/components/DPad";
 
 type GameProps = { onStart?: () => void; onFinish?: (points: number) => void };
 const btnStyle = { justifyContent: "center" } as const;
@@ -96,10 +97,7 @@ export function Game2048({ onStart, onFinish }: GameProps) {
       style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 6, padding: 6, borderRadius: 14, background: "rgba(255,255,255,.05)", touchAction: "none", maxWidth: 340, margin: "0 auto" }}>
       {grid.flat().map((value, index) => <div key={index} style={{ aspectRatio: "1", display: "grid", placeItems: "center", borderRadius: 10, background: TILE[value] ?? "#f5b301", color: "#fff", fontWeight: 800, fontSize: value > 999 ? ".9rem" : "1.15rem" }}>{value || ""}</div>)}
     </div>
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 6, maxWidth: 200, margin: "10px auto 0" }}>
-      <span /><button className="btn btn-ghost game-arrow" style={btnStyle} onClick={() => go("U")} aria-label="Move tiles up"><ArrowUp /></button><span />
-      <button className="btn btn-ghost game-arrow" style={btnStyle} onClick={() => go("L")} aria-label="Move tiles left"><ArrowLeft /></button><button className="btn btn-ghost game-arrow" style={btnStyle} onClick={() => go("D")} aria-label="Move tiles down"><ArrowDown /></button><button className="btn btn-ghost game-arrow" style={btnStyle} onClick={() => go("R")} aria-label="Move tiles right"><ArrowRight /></button>
-    </div>
+    <DPad label="Move tiles" onPress={dir => go({ up: "U", down: "D", left: "L", right: "R" }[dir] as "L" | "R" | "U" | "D")} />
     {!over && <button className="btn btn-ready" style={{ display: "flex", margin: "10px auto 0" }} onClick={() => finish(score)}>Finish and send my score</button>}
     <Footer text="Merge equal tiles. Every 40 game points = 1 Route King point (max 100)." onAgain={again} />
   </div>;
@@ -137,9 +135,9 @@ export function SnakeGame({ onStart, onFinish }: GameProps) {
         }
         return next;
       });
-    }, 185);
+    }, Math.max(95, 185 - eaten * 7));
     return () => window.clearInterval(timer);
-  }, [over, food]);
+  }, [over, food, eaten]);
   useEffect(() => { if (over && !reported.current) { reported.current = true; onFinish?.(Math.min(100, eaten * 5)); } }, [over]); // eslint-disable-line react-hooks/exhaustive-deps
   const again = () => { onStart?.(); setSnake([[9, 9], [8, 9], [7, 9]]); setFood([13, 9]); dir.current = [1, 0]; queued.current = [1, 0]; setEaten(0); setOver(false); reported.current = false; };
   return <div>
@@ -150,15 +148,12 @@ export function SnakeGame({ onStart, onFinish }: GameProps) {
         <rect width={N} height={N} fill="#102333" /><rect width={N} height={N} fill="url(#nairobi-road-grid)" />
         {[3, 9, 15].map(pos => <g key={pos}><path d={`M${pos} 0V18 M0 ${pos}H18`} stroke="#263443" strokeWidth=".9" /><path d={`M${pos} 0V18 M0 ${pos}H18`} stroke="#f5b301" strokeWidth=".035" strokeDasharray=".22 .24" /></g>)}
         {snake.slice(1).map(([x, y], i) => <g key={`bus-${i}`}><rect x={x + .1} y={y + .1} width=".8" height=".8" rx=".25" fill="#16a34a" stroke="#bcf7d0" strokeWidth=".08" /><path d={`M${x + .28} ${y + .38}h.44`} stroke="#07121d" strokeWidth=".08" /></g>)}
-        <text x={snake[0][0] + .5} y={snake[0][1] + .82} textAnchor="middle" fontSize=".88">🚌</text>
-        <circle cx={food[0] + .5} cy={food[1] + .5} r=".48" fill="#16a34a" stroke="#d1fae5" strokeWidth=".09" /><text x={food[0] + .5} y={food[1] + .78} textAnchor="middle" fontSize=".66">🧍</text>
+        <g transform={`translate(${snake[0][0] + .5} ${snake[0][1] + .5}) rotate(${Math.atan2(dir.current[1], dir.current[0]) * 180 / Math.PI})`}><rect x="-.46" y="-.36" width=".92" height=".72" rx=".2" fill="#f5b301" stroke="#fff6c9" strokeWidth=".06" /><rect x=".06" y="-.26" width=".3" height=".52" rx=".07" fill="#0b1020" /><rect x="-.3" y="-.18" width=".22" height=".36" rx=".05" fill="#fff6c9" opacity=".55" /><circle cx=".46" cy="-.22" r=".08" fill="#fff" /><circle cx=".46" cy=".22" r=".08" fill="#fff" /></g>
+        <circle cx={food[0] + .5} cy={food[1] + .5} r=".48" fill="#16a34a" stroke="#d1fae5" strokeWidth=".09"><animate attributeName="r" values=".42;.52;.42" dur="1s" repeatCount="indefinite" /></circle><text x={food[0] + .5} y={food[1] + .78} textAnchor="middle" fontSize=".66">🧍</text>
         <text x="1" y="2" fill="#f5b301" fontSize=".55" fontWeight="700">STAGE</text><text x="12" y="17" fill="#e2e8f0" fontSize=".52">CBD ROUTE</text>
       </svg>
     </div>
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 6, maxWidth: 200, margin: "10px auto 0" }}>
-      <span /><button className="btn btn-ghost game-arrow" style={btnStyle} onClick={() => turn([0, -1])} aria-label="Drive up"><ArrowUp /></button><span />
-      <button className="btn btn-ghost game-arrow" style={btnStyle} onClick={() => turn([-1, 0])} aria-label="Drive left"><ArrowLeft /></button><button className="btn btn-ghost game-arrow" style={btnStyle} onClick={() => turn([0, 1])} aria-label="Drive down"><ArrowDown /></button><button className="btn btn-ghost game-arrow" style={btnStyle} onClick={() => turn([1, 0])} aria-label="Drive right"><ArrowRight /></button>
-    </div>
+    <DPad label="Drive" onPress={dir => turn({ up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[dir] as Pt)} />
     <Footer text="Drive to the green stage to pick up one passenger. Avoid the road edge and your own route. 5 points per passenger." onAgain={again} />
   </div>;
 }

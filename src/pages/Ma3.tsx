@@ -5,6 +5,7 @@ import {
   Search, Navigation, X, ArrowRight, Lock, Box,
   MapPin, BusFront, TrainFront, Package,
   Calendar, AlarmClock, Zap, Eye, BadgeCheck, Footprints, Loader2,
+  Bus,
 } from "lucide-react";
 import { toast } from "sonner";
 import maplibregl, { type MapLayerMouseEvent } from "maplibre-gl";
@@ -717,7 +718,7 @@ export default function Ma3Page() {
         enabled={liveDriversEnabled} phoneVerified={Boolean(user?.phone_confirmed_at)} onStatus={setLiveDriversStatus} />
 
       <div style={{ position: "absolute", top: 10, left: 10, right: 10, zIndex: 50 }}>
-        <PageTabs label="Ma3 sections" tone={tabTone} active={panel === "parcel" || panel === "train" ? panel : panel ? "search" : ""} tabs={MA3_TABS}
+        <PageTabs title="Matatu" TitleIcon={Bus} label="Ma3 sections" tone={tabTone} active={panel === "parcel" || panel === "train" ? panel : panel ? "search" : ""} tabs={MA3_TABS}
           onChange={value => switchTab(value as "search" | "parcel" | "train")} />
       </div>
 

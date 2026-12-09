@@ -21,10 +21,14 @@ interface PageTabsProps {
   onChange: (id: string) => void;
   /** The colour the active tab glows. Every tab looks the same; only the app's state changes this. */
   tone?: TabTone;
+  /** Page name shown centred above the buttons (e.g. Matatu, Ride, Fly). */
+  title?: string;
+  subtitle?: string;
+  TitleIcon?: ElementType;
 }
 
-export default function PageTabs({ label, active, tabs, onChange, tone = "idle" }: PageTabsProps) {
-  return (
+export default function PageTabs({ label, active, tabs, onChange, tone = "idle", title, subtitle, TitleIcon }: PageTabsProps) {
+  const nav = (
     <nav className="page-tabs" aria-label={label} role="tablist" data-tone={tone}>
       {tabs.map(({ id, label: text, Icon }) => (
         <button
@@ -40,5 +44,12 @@ export default function PageTabs({ label, active, tabs, onChange, tone = "idle" 
         </button>
       ))}
     </nav>
+  );
+  if (!title) return nav;
+  return (
+    <div className="page-tabs-wrap">
+      <div className="page-title">{TitleIcon && <TitleIcon size={15} aria-hidden="true" />}<h2>{title}</h2>{subtitle && <small>{subtitle}</small>}</div>
+      {nav}
+    </div>
   );
 }

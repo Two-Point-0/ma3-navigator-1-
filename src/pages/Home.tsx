@@ -1,10 +1,10 @@
 import { Link } from "wouter";
 import { motion } from "framer-motion";
-import { Bus, Car, Plane, Store, MapPin, Gamepad2, ArrowRight, Wallet, Route, Search, TrainFront, ShoppingCart, Trophy, Sparkles, Compass, UserCircle } from "lucide-react";
+import { Navigation, Bus, Car, Plane, Store, MapPin, Gamepad2, ArrowRight, Wallet, Route, Search, TrainFront, ShoppingCart, Trophy, Sparkles, Compass, UserCircle } from "lucide-react";
 
 const SECTIONS = [
-  { href: "/ma3", icon: Bus, color: "var(--stop)", label: "Ma3", desc: "Matatu · Parcel · Rail", features: ["Find a matatu route or stop", "Check current live-feed status", "Search rail stations and line"] },
-  { href: "/ndai", icon: Car, color: "var(--stop)", label: "Ndai", desc: "Ride · Carpool · Tours", features: ["Search pickup and destination", "Find a shared ride", "Send a Market basket by boda"] },
+  { href: "/ma3", icon: Bus, color: "var(--stop)", label: "Matatu", desc: "Matatu · Parcel · Rail", features: ["Find a matatu route or stop", "Check current live-feed status", "Search rail stations and line"] },
+  { href: "/ndai", icon: Car, color: "var(--stop)", label: "Ride", desc: "Ndai · Carpool · Tours", features: ["Search pickup and destination", "Find a shared ride", "Send a Market basket by boda"] },
   { href: "/fly", icon: Plane, color: "var(--ready)", label: "Fly", desc: "Domestic · SGR · International", features: ["Search Kenyan flights", "Search regional / international flights", "Browse sourced SGR routes"] },
   { href: "/market", icon: Store, color: "var(--ready)", label: "Market", desc: "Compare · Basket · Local", features: ["Paste a list, get the best single supermarket", "Build a household or trip template", "Find local shops and businesses"] },
   { href: "/explore", icon: MapPin, color: "var(--go)", label: "Explore", desc: "Eat & drink · Stay & shop · Places", features: ["Search food and drink hotspots", "Find stays and shops", "Discover landmarks and essentials"] },
@@ -12,6 +12,8 @@ const SECTIONS = [
 ];
 
 export default function HomePage() {
+  const role = typeof localStorage !== "undefined" ? localStorage.getItem("ma3_user_role") : null;
+  const isDriver = role === "matatu-driver" || role === "carpool-driver" || role === "tour-driver";
   return (
     <div className="inner">
       <div style={{ textAlign: "center", padding: "1.5rem 0 1.2rem" }}>
@@ -50,6 +52,16 @@ export default function HomePage() {
           <UserCircle size={16} style={{ color: "var(--muted2)" }} />
         </div>
       </Link>
+
+      {isDriver && <Link href="/driver">
+        <div className="card" style={{ padding: "12px 16px", marginBottom: 18, display: "flex", alignItems: "center", justifyContent: "space-between", background: "rgba(220,38,38,.06)", borderColor: "rgba(220,38,38,.28)", cursor: "pointer" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
+            <div style={{ width: 36, height: 36, borderRadius: 10, background: "rgba(220,38,38,.12)", border: "1px solid rgba(220,38,38,.28)", display: "grid", placeItems: "center" }}><Navigation size={16} style={{ color: "var(--stop)" }} /></div>
+            <span><b style={{ display: "block", fontSize: ".76rem" }}>Driver dashboard</b><small style={{ color: "var(--muted2)", fontSize: ".59rem" }}>Go online, see parcels and passengers</small></span>
+          </div>
+          <ArrowRight size={14} style={{ color: "var(--muted2)" }} />
+        </div>
+      </Link>}
 
       <Link href="/location-share">
         <div className="card" style={{ padding: "12px 16px", marginBottom: 18, display: "flex", alignItems: "center", justifyContent: "space-between", background: "rgba(34,197,94,.06)", borderColor: "rgba(34,197,94,.24)", cursor: "pointer" }}>

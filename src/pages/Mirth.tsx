@@ -376,8 +376,7 @@ export default function MirthPage() {
   return <div className="page-wrap" style={{ position: "relative", minHeight: "calc(100dvh - var(--top-h))", paddingTop: "calc(var(--top-h) + 8px)" }}>
     <div style={{ position: "fixed", top: "var(--top-h)", left: 0, right: 0, bottom: "var(--nav-h)", zIndex: 0 }}><MapLibreView ref={mirthMapRef} center={NAIROBI} zoom={10} height="100%" borderRadius={0} onLoad={setMirthMap} /></div>
     <div className="inner" style={{ position: "absolute", top: 10, left: 0, right: 0, zIndex: 20 }}>
-    <header style={{ padding: "0 0 .5rem" }}><div style={{ display: "flex", alignItems: "center", gap: 7 }}><Gamepad2 size={18} style={{ color: "var(--ready)" }} /><h2 style={{ fontFamily: "var(--font-display)", fontSize: "1.1rem" }}>Mirth</h2><span style={{ marginLeft: "auto", fontSize: ".55rem", color: "var(--muted2)" }}>Games · Nganya · Shop</span></div></header>
-    <PageTabs label="Mirth sections" active={section} tabs={TAB_OPTIONS} onChange={id => { setSection(id as Section); sheet.setSnap("full"); setSheetOpen(true); }} />
+    <PageTabs title="Mirth" TitleIcon={Gamepad2} label="Mirth sections" active={section} tabs={TAB_OPTIONS} onChange={id => { setSection(id as Section); sheet.setSnap("full"); setSheetOpen(true); }} />
     </div>
 
     <AnimatePresence>{sheetOpen && <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", damping: 28, stiffness: 320 }} {...sheet.panelProps}>

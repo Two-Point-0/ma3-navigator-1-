@@ -17,7 +17,7 @@ export default function GameShell({ open, title, icon, subtitle, onClose, childr
     return () => { document.body.style.overflow = previous; window.removeEventListener("keydown", onKey); };
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   // Rendered straight into <body> so no parent panel can shrink it: it always covers the whole screen.
-  return createPortal(<AnimatePresence>{open && <motion.div key="game-shell" role="dialog" aria-modal="true" aria-label={title}
+  return createPortal(<AnimatePresence>{open && <motion.div key="game-shell" className="game-shell" role="dialog" aria-modal="true" aria-label={title}
     initial={{ opacity: 0, y: "6%", scale: .94, borderRadius: 28 }} animate={{ opacity: 1, y: 0, scale: 1, borderRadius: 0 }} exit={{ opacity: 0, y: "8%", scale: .95 }}
     transition={{ type: "spring", stiffness: 260, damping: 28 }}
     style={{ position: "fixed", inset: 0, zIndex: 1300, display: "flex", flexDirection: "column", background: "radial-gradient(120% 80% at 50% 0%, #14213d 0%, #070b14 62%)", paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)", height: "100dvh" }}>
