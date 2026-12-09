@@ -177,6 +177,28 @@ function AppShell() {
     document.documentElement.classList.toggle("map-locked", mapLocked);
     return () => document.documentElement.classList.remove("map-locked");
   }, [mapLocked]);
+  // iPhones ignore "no zoom" in the page settings, so block pinch and double-tap zoom ourselves.
+  useEffect(() => {
+    const stop = (e: Event) => e.preventDefault();
+    const multi = (e: TouchEvent) => { if (e.touches.length > 1) e.preventDefault(); };
+    let lastTap = 0;
+    const dbl = (e: TouchEvent) => {
+      const now = Date.now();
+      const el = e.target as HTMLElement | null;
+      if (now - lastTap < 320 && !el?.closest?.(".maplibregl-map, input, textarea")) e.preventDefault();
+      lastTap = now;
+    };
+    document.addEventListener("gesturestart", stop);
+    document.addEventListener("gesturechange", stop);
+    document.addEventListener("touchmove", multi, { passive: false });
+    document.addEventListener("touchend", dbl, { passive: false });
+    return () => {
+      document.removeEventListener("gesturestart", stop);
+      document.removeEventListener("gesturechange", stop);
+      document.removeEventListener("touchmove", multi);
+      document.removeEventListener("touchend", dbl);
+    };
+  }, []);
   return (
     <HelpProvider>
     {showOnboarding && <Onboarding onDone={finishOnboarding} />}
