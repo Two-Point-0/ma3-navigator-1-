@@ -8,7 +8,7 @@ import { useAuthContext } from "@/context/AuthContext";
 import { localCategoryIcon, LOCAL_CATEGORIES } from "@/lib/placeIcons";
 import { planOf, type LocalBusiness, type LocalItem } from "@/lib/localPlans";
 import { BizImg } from "@/lib/bizImages";
-import PosterModal from "@/components/PosterModal";
+import LinkCard from "@/components/LinkCard";
 import { bizImageUrl, swapExt } from "@/lib/bizImages";
 
 const label = (id: string) => LOCAL_CATEGORIES.find(item => item.id === id)?.label ?? id;
@@ -87,13 +87,12 @@ export default function BusinessPage({ business, onClose, onEdit, children }: { 
 
         <section style={{ ...section, display: "grid", gap: 8 }}>
           {children}
-          {!!business.image_paths.length && <button className="btn btn-ghost" style={{ justifyContent: "center", padding: 10 }} onClick={() => setPoster(true)}><FileImage size={14} /> View full poster</button>}
+          <LinkCard linkKey={`local:${full.id}`} title={full.name} fallbackUrl={(full as { website?: string | null }).website ?? null} />
           <p style={{ margin: "6px 0 0", fontSize: ".58rem", color: "#94a3b8", lineHeight: 1.5 }}>Ma3 does not take payment for local businesses. You order and pay the seller directly.</p>
         </section>
       </div>
     </div>
 
-    {poster && <PosterModal poster={{ id: `${full.id}-poster`, title: full.name, imageUrls: business.image_paths.length ? [bizImageUrl(business.image_paths[0]), bizImageUrl(swapExt(business.image_paths[0]))] : undefined, icon: Icon, facts: [] }} onClose={() => setPoster(false)} />}
     {book && <BookingForm business={full} service={book.service} items={items} signedIn={signedIn} onClose={() => setBook(null)} />}
   </div>, document.body);
 }

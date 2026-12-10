@@ -12,7 +12,9 @@ import { animateRoute } from "@/lib/routeAnim";
 import { sightsAlongPath, SIGHTS } from "@/data/sights";
 import { SGR_FALLBACK } from "@/data/sgrFallback";
 import { useLocation } from "wouter";
-import PosterModal from "@/components/PosterModal";
+import SearchPicker from "@/components/SearchPicker";
+import LinkCard from "@/components/LinkCard";
+import { AIRPORTS, type Airport } from "@/data/airports";
 import { toast } from "sonner";
 
 type FlyTab = "domestic" | "international" | "sgr";
@@ -21,21 +23,12 @@ type FlightRoute = { id: string; service_type: "domestic" | "international"; air
 type SgrRoute = { id: string; name: string; operator: string; geometry: any; source_url: string | null; source_updated_at: string | null };
 type SgrStation = { id: string; name: string; route_id: string | null; latitude: number; longitude: number; sequence_number: number | null };
 type SgrSchedule = { id: string; train_code: string; route_id: string; origin_station_id: string; destination_station_id: string; departure_at: string; arrival_at: string; fare_kes: number | null; source_url: string; source_updated_at: string };
-type Airport = { code: string; name: string; label: string };
 
 const TABS = [
   { id: "domestic", label: "Domestic", Icon: Plane },
   { id: "international", label: "International", Icon: Navigation },
   { id: "sgr", label: "SGR", Icon: TrainFront },
 ] as const;
-const AIRPORTS: Airport[] = [
-  { code: "NBO", name: "Nairobi", label: "Nairobi (NBO)" }, { code: "WIL", name: "Wilson", label: "Wilson (WIL)" },
-  { code: "MBA", name: "Mombasa", label: "Mombasa (MBA)" }, { code: "KIS", name: "Kisumu", label: "Kisumu (KIS)" },
-  { code: "EDL", name: "Eldoret", label: "Eldoret (EDL)" }, { code: "MYD", name: "Malindi", label: "Malindi (MYD)" },
-  { code: "EBB", name: "Entebbe", label: "Entebbe (EBB)" }, { code: "DAR", name: "Dar es Salaam", label: "Dar es Salaam (DAR)" },
-  { code: "KGL", name: "Kigali", label: "Kigali (KGL)" }, { code: "ADD", name: "Addis Ababa", label: "Addis Ababa (ADD)" },
-  { code: "DXB", name: "Dubai", label: "Dubai (DXB)" }, { code: "DOH", name: "Doha", label: "Doha (DOH)" },
-];
 const NAIROBI: [number, number] = [-1.2864, 36.8172];
 
 function geometryLines(value: any): Coordinate[][] {
@@ -99,7 +92,9 @@ export default function FlyPage() {
   const [sgrClass, setSgrClass] = useState<"economy" | "first">("economy");
   const [sgrPax, setSgrPax] = useState(1);
   const [sgrBooked, setSgrBooked] = useState<{ code: string; from: string; to: string; fare: number; cls: string; pax: number; coach: string; seats: string } | null>(null);
-  const [sgrPosterOpen, setSgrPosterOpen] = useState(false);
+  const [fromError, setFromError] = useState("");
+  const [toError, setToError] = useState("");
+  const [focusStationId, setFocusStationId] = useState("");
   const [sgrError, setSgrError] = useState("");
   const [touristDestination, setTouristDestination] = useState<{ name: string; lat: number; lon: number } | null>(null);
   const destinationSight = useMemo(() => {
@@ -183,11 +178,24 @@ export default function FlyPage() {
     return () => { cancelled = true; };
   }, [tab]);
 
+  const airportItems = useMemo(() => AIRPORTS.filter((airport: Airport) => tab === "domestic" ? airport.domestic : !airport.domestic || ["NBO", "MBA", "KIS", "WIL"].includes(airport.code))
+    .map((airport: Airport) => ({ id: airport.code, label: airport.label, sub: airport.country })), [tab]);
+  useEffect(() => {
+    const ok = (value: string) => airportItems.some(item => item.id === airportCode(value));
+    if (!ok(origin)) setOrigin(displayAirport("NBO"));
+    if (!ok(destination)) setDestination(displayAirport(tab === "domestic" ? "MBA" : "DXB"));
+  }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
   const searchFlights = async () => {
     setFlightError(""); setFlightRoutes([]); setSelectedFlight(null);
     if (!isSupabaseConfigured || !supabase) { setFlightError("Flights are not available right now."); return; }
     const originCode = airportCode(origin), destinationCode = airportCode(destination);
-    if (!originCode || !destinationCode || originCode === destinationCode) { setFlightError("Choose two different airports to search."); return; }
+    const known = (code: string) => airportItems.some(item => item.id === code);
+    setFromError(""); setToError("");
+    let bad = false;
+    if (!originCode || !known(originCode)) { setFromError("Choose where you are flying from."); bad = true; }
+    if (!destinationCode || !known(destinationCode)) { setToError("Choose where you are flying to."); bad = true; }
+    else if (destinationCode === originCode) { setToError("Pick a different airport from the departure one."); bad = true; }
+    if (bad) return;
     setFlightLoading(true);
     try {
       let request = supabase.from("flight_routes").select("id,service_type,airline,flight_number,origin_code,origin_name,destination_code,destination_name,departure_at,arrival_at,fare_kes,geometry,source_url,source_updated_at,booking_url")
@@ -268,13 +276,12 @@ export default function FlyPage() {
       <div className="bpanel-head" style={{ position: "sticky", top: 0, zIndex: 2, padding: "9px 14px 7px", background: "rgba(12,14,24,.58)" }}><button {...sheet.gripProps} /><div style={{ display: "flex", alignItems: "center", gap: 7 }}><b style={{ fontSize: ".76rem", flex: 1 }}>{tab === "sgr" ? "SGR route & departures" : `${tab === "domestic" ? "Domestic" : "International"} flight search`}</b><button className="icon-btn" aria-label="Change panel height" onClick={sheet.cycle}>{sheet.snap === "full" ? <ChevronDown size={14} /> : <ChevronUp size={14} />}</button><button className="icon-btn" aria-label="Close panel" onClick={() => setSheetOpen(false)}><X size={14} /></button></div></div>
       <div style={{ padding: "0 14px 22px", maxWidth: 720, margin: "0 auto" }}>
         {tab !== "sgr" && <>
-          <p style={{ color: "var(--muted2)", fontSize: ".61rem", lineHeight: 1.45, margin: "2px 0 10px" }}>Pick two airports and a date. Tap a result to see its route.</p>
+          <p style={{ color: "var(--muted2)", fontSize: ".61rem", lineHeight: 1.45, margin: "2px 0 10px" }}>Pick where you are flying from and to (each has its own search), then a date. Tap a result to see its route.</p>
           {touristDestination && <p className="ios-glass" style={{ padding: 8, marginBottom: 8, color: "var(--muted2)", fontSize: ".59rem" }}><MapPin size={12} style={{ color: "var(--stop)", verticalAlign: "-2px" }} /> Explore destination pinned: {touristDestination.name}. Select the nearest available airport; this pin marks the place, not an airport.</p>}
           {touristDestination && destinationSight && <div className="card" style={{ padding: 10, marginBottom: 8 }}><p className="sec-label">Explore near your destination</p><p style={{ fontSize: ".66rem", margin: "5px 0", color: "var(--white)" }}>{destinationSight.name} · {destinationSight.kind}</p><button className="btn btn-ready" style={{ width: "100%", justifyContent: "center" }} onClick={() => setLocation(`/explore?sight=${encodeURIComponent(destinationSight.id)}`)}><MapPin size={13} /> View attraction and nearby places</button><small style={{ display: "block", color: "var(--muted2)", marginTop: 5 }}>Nearest listed attraction; check its location and onward transport before booking.</small></div>}
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-            <label>From<input data-page-search className="finput" list="fly-airports" placeholder="Search airport…" value={origin} onChange={event => setOrigin(event.target.value)} /></label>
-            <label>To<input className="finput" list="fly-airports" placeholder="Search airport…" value={destination} onChange={event => setDestination(event.target.value)} /></label>
-            <datalist id="fly-airports">{AIRPORTS.filter(airport => tab === "domestic" ? ["NBO", "WIL", "MBA", "KIS", "EDL", "MYD"].includes(airport.code) : true).map(airport => <option key={airport.code} value={airport.label} />)}</datalist>
+            <div style={{ gridColumn: "1 / -1" }}><SearchPicker label="From" title="Flying from" placeholder="Search departure airport…" items={airportItems} value={airportCode(origin)} onPick={code => { setOrigin(displayAirport(code)); setFromError(""); }} error={fromError} /></div>
+            <div style={{ gridColumn: "1 / -1" }}><SearchPicker label="To" title="Flying to" placeholder="Search arrival airport…" items={airportItems} value={airportCode(destination)} onPick={code => { setDestination(displayAirport(code)); setToError(""); }} error={toError} /></div>
             <label style={{ gridColumn: "1 / -1" }}>Travel date<input className="finput" type="date" value={travelDate} onChange={event => setTravelDate(event.target.value)} /></label>
           </div>
           <button className="btn btn-ready" style={{ width: "100%", justifyContent: "center", marginTop: 8 }} onClick={() => void searchFlights()} disabled={flightLoading}><Search size={13} />{flightLoading ? "Searching sourced flights…" : "Search flights"}</button>
@@ -291,8 +298,14 @@ export default function FlyPage() {
           {sgrRoute ? <>
             <label>Rail service<select className="finput" value={sgrRoute.id} onChange={event => setSelectedSgrId(event.target.value)}>{sgrRoutes.map(route => <option key={route.id} value={route.id}>{route.name}</option>)}</select></label>
             <p style={{ color: "var(--muted2)", fontSize: ".58rem", marginTop: 5 }}>{sgrRoute.operator}{sgrRoute.source_updated_at ? ` · updated ${new Date(sgrRoute.source_updated_at).toLocaleDateString()}` : ""}{sgrRoute.source_url ? <> · <a href={sgrRoute.source_url} target="_blank" rel="noopener noreferrer" style={{ color: "var(--ready)" }}>source</a></> : ""}</p>
-            <div style={{ position: "relative", margin: "9px 0" }}><Search size={13} style={{ position: "absolute", left: 11, top: "50%", transform: "translateY(-50%)", color: "var(--ready)" }} /><input data-page-search className="finput" style={{ paddingLeft: 32 }} placeholder="Search SGR stations…" value={stationQuery} onChange={event => setStationQuery(event.target.value)} /></div>
-            <div className="card" style={{ padding: 10, display: "grid", gap: 8 }}><p className="sec-label">Choose your SGR journey</p><label>Board at<select className="finput" value={selectedSgrOrigin?.id ?? ""} onChange={event => setSgrOriginId(event.target.value)}>{allRouteStations.map(station => <option key={station.id} value={station.id}>{station.name}</option>)}</select></label><label>Alight at<select className="finput" value={selectedSgrDestination?.id ?? ""} onChange={event => setSgrDestinationId(event.target.value)}>{allRouteStations.map(station => <option key={station.id} value={station.id}>{station.name}</option>)}</select></label><p style={{ fontSize: ".57rem", color: "var(--muted2)" }}>The map highlights the sourced track between these stations only.</p><div>{routeStations.map(station => <button key={station.id} onClick={() => setSgrDestinationId(station.id)} style={{ display: "flex", alignItems: "center", gap: 7, padding: "6px 0", width: "100%", textAlign: "left", color: "var(--white)", background: "transparent", border: 0, borderBottom: "1px solid var(--border)", cursor: "pointer" }}><MapPin size={12} style={{ color: station.id === sgrDestinationId ? "var(--go)" : "var(--ready)" }} /><span style={{ flex: 1, fontSize: ".63rem" }}>{station.name}</span><small style={{ color: "var(--muted2)" }}>Alight</small></button>)}</div></div>
+            <div style={{ margin: "9px 0" }}>
+              <SearchPicker label="Search stations" title="SGR stations" placeholder="Search a station…" items={allRouteStations.map(st => ({ id: st.id, label: st.name }))} value={focusStationId} onPick={id => { setFocusStationId(id); const st = allRouteStations.find(x => x.id === id); if (st) mapRef.current?.flyTo(st.longitude, st.latitude, 10); }} />
+              {focusStationId && <div style={{ display: "flex", gap: 6, marginTop: 6 }}><button className="btn btn-ghost" style={{ flex: 1, justifyContent: "center", fontSize: ".6rem" }} onClick={() => setSgrOriginId(focusStationId)}>Board here</button><button className="btn btn-ghost" style={{ flex: 1, justifyContent: "center", fontSize: ".6rem" }} onClick={() => setSgrDestinationId(focusStationId)}>Alight here</button></div>}
+            </div>
+            <div className="card" style={{ padding: 10, display: "grid", gap: 8 }}><p className="sec-label">Choose your SGR journey</p>
+              <SearchPicker label="Board at" title="Board at" placeholder="Search boarding station…" items={allRouteStations.map(st => ({ id: st.id, label: st.name }))} value={selectedSgrOrigin?.id} onPick={setSgrOriginId} />
+              <SearchPicker label="Alight at" title="Alight at" placeholder="Search arrival station…" items={allRouteStations.map(st => ({ id: st.id, label: st.name }))} value={selectedSgrDestination?.id} onPick={setSgrDestinationId} />
+              <p style={{ fontSize: ".57rem", color: "var(--muted2)" }}>The map highlights the sourced track between these stations only.</p></div>
             <div className="card" style={{ padding: 10, marginTop: 8, display: "grid", gap: 8 }}>
               <p className="sec-label">Book your seat</p>
               <div className="tab-row">{(["economy", "first"] as const).map(c => <button key={c} className={`pill${sgrClass === c ? " on" : ""}`} onClick={() => setSgrClass(c)}>{c === "first" ? "First class" : "Economy"}</button>)}</div>
@@ -300,7 +313,7 @@ export default function FlyPage() {
               <div className="ios-glass" style={{ padding: 9, display: "flex", justifyContent: "space-between", alignItems: "center" }}><span style={{ fontSize: ".62rem", color: "var(--muted2)" }}>{selectedSgrOrigin?.name} to {selectedSgrDestination?.name} · about {sgrFare.km} km</span><b style={{ color: "var(--ready)", fontFamily: "var(--font-mono)" }}>{sgrFare.fare ? `KES ${(sgrFare.fare * sgrPax).toLocaleString()}` : "—"}</b></div>
               <button className="btn btn-go" style={{ width: "100%", justifyContent: "center" }} onClick={bookSgr}><Ticket size={14} /> Book (practice)</button>
               {sgrBooked && <div className="card" style={{ padding: 10, borderColor: "var(--go)" }}><b style={{ fontSize: ".7rem", color: "var(--go)" }}>Booked · {sgrBooked.code}</b><p style={{ fontSize: ".62rem", color: "var(--muted2)", marginTop: 4, lineHeight: 1.5 }}>{sgrBooked.from} to {sgrBooked.to} · {sgrBooked.cls} · {sgrBooked.pax} passenger{sgrBooked.pax > 1 ? "s" : ""}<br />{sgrBooked.coach}, seat {sgrBooked.seats} · KES {sgrBooked.fare.toLocaleString()}</p></div>}
-              <button className="btn btn-ghost" style={{ width: "100%", justifyContent: "center" }} onClick={() => setSgrPosterOpen(true)}><ImageIcon size={14} /> SGR page and timetable poster</button>
+              <LinkCard linkKey="sgr" title="Kenya Railways SGR" fallbackUrl={sgrRoute.source_url} />
               {sgrRoute.source_url && <a className="btn btn-ghost" href={sgrRoute.source_url} target="_blank" rel="noopener noreferrer" style={{ justifyContent: "center", textDecoration: "none" }}>Book on the official Kenya Railways site</a>}
             </div>
             <div className="card" style={{ padding: 10, marginTop: 8 }}><p className="sec-label">Published departures</p>{sgrSchedules.filter(schedule => schedule.route_id === sgrRoute.id).map(schedule => <div key={schedule.id} style={{ padding: "8px 0", borderBottom: "1px solid var(--border)" }}><b style={{ fontSize: ".67rem" }}>{schedule.train_code} · {stationName(schedule.origin_station_id)} → {stationName(schedule.destination_station_id)}</b><p style={{ color: "var(--muted2)", fontSize: ".59rem", marginTop: 4 }}>{new Date(schedule.departure_at).toLocaleString()} – {new Date(schedule.arrival_at).toLocaleTimeString()}{schedule.fare_kes !== null ? ` · KES ${Number(schedule.fare_kes).toLocaleString()}` : ""}</p><small style={{ fontSize: ".54rem", color: "var(--muted2)" }}>Source refreshed {new Date(schedule.source_updated_at).toLocaleDateString()} · <a href={schedule.source_url} target="_blank" rel="noopener noreferrer" style={{ color: "var(--ready)" }}>source</a></small></div>)}{!sgrSchedules.some(schedule => schedule.route_id === sgrRoute.id) && <p style={{ color: "var(--muted2)", fontSize: ".6rem", marginTop: 6 }}>No timetable published yet.</p>}</div>
@@ -309,11 +322,5 @@ export default function FlyPage() {
         </>}
       </div>
     </section>
-    <PosterModal onClose={() => setSgrPosterOpen(false)} poster={sgrPosterOpen ? {
-      id: "sgr-madaraka", icon: TrainFront, title: "Madaraka Express (SGR)", subtitle: "Nairobi to Mombasa by train", imageUrls: sgrPosterUrls,
-      summary: "Kenya's standard gauge railway between Nairobi and Mombasa, with stops at Athi River, Emali, Mtito Andei, Voi, Miasenyi, Mariakani and Miritini.",
-      facts: [{ icon: TrainFront, label: "Classes", text: "Economy and First class" }, { icon: MapPin, label: "Stations", text: "Nairobi, Athi River, Emali, Mtito Andei, Voi, Miasenyi, Mariakani, Miritini, Mombasa" }],
-      note: "Practice fares only. Confirm times and prices on the official Kenya Railways booking site.",
-    } : null} />
   </div>;
 }

@@ -1,0 +1,86 @@
+/* Nairobi Tycoon — board, centre panel, overlays. All classes start with ty- so nothing else is touched. */
+.ty-root { width: 100%; color: #f8fafc; display: flex; flex-direction: column; align-items: center; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.ty-root.wide { margin: -12px -14px -18px; width: calc(100% + 28px); }
+.ty-board { --cw: 44px; position: relative; display: grid; gap: 2px; width: 100%; padding: 3px; border-radius: 12px; background: linear-gradient(145deg, #0f3d3e, #0b2a33); box-shadow: 0 10px 30px #0008, inset 0 0 0 1px rgba(255,255,255,.12); }
+.ty-board.wide { width: min(100%, calc((100dvh - 56px) * 1.75)); }
+
+/* ── one square ── */
+.ty-cell { position: relative; min-width: 0; min-height: 0; padding: 0; overflow: hidden; display: flex; flex-direction: column; align-items: stretch; justify-content: space-between; text-align: center; cursor: pointer;
+  background: #f3ecd8; color: #1b1b1b; border: 2px solid #c9bd9b; border-radius: 4px; font-family: var(--font, system-ui); transition: transform .12s, box-shadow .12s; }
+.ty-cell:active { transform: scale(.95); }
+.ty-cell .band { flex: 0 0 30%; display: flex; align-items: center; justify-content: center; gap: 1px; border-bottom: 1.5px solid rgba(0,0,0,.45); }
+.ty-cell .nm { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; padding: 0 1px; font-size: calc(var(--cw) * .16); line-height: 1.05; font-weight: 800; letter-spacing: -.01em; overflow-wrap: normal; word-break: keep-all; }
+.ty-cell .pr { flex: 0 0 auto; padding-bottom: 1px; font-size: calc(var(--cw) * .17); font-weight: 700; color: #3b3b3b; }
+.ty-cell .ic { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; font-size: calc(var(--cw) * .5); line-height: 1; }
+.ty-cell.special { background: #e7dfc6; }
+.ty-cell.special .nm { flex: 0 0 auto; padding-bottom: 2px; }
+.ty-cell.mg { filter: grayscale(.85) brightness(.88); }
+.ty-cell.sel { box-shadow: 0 0 0 2px #22d3ee, 0 0 12px #22d3ee; z-index: 3; }
+.ty-cell.here { box-shadow: 0 0 0 2px #fde047, 0 0 10px #fde047; z-index: 2; }
+.ty-cell .tk { position: absolute; left: 0; right: 0; bottom: 1px; display: flex; justify-content: center; flex-wrap: wrap; gap: 0; font-size: calc(var(--cw) * .3); line-height: 1; pointer-events: none; filter: drop-shadow(0 1px 1px #000a); }
+.ty-cell .own { position: absolute; top: 1px; right: 1px; width: calc(var(--cw) * .17); height: calc(var(--cw) * .17); min-width: 5px; min-height: 5px; border-radius: 50%; border: 1px solid #000a; }
+.ty-house { width: calc(var(--cw) * .12); height: calc(var(--cw) * .12); min-width: 4px; min-height: 4px; background: #16a34a; border: 1px solid #052e16; display: inline-block; }
+.ty-hotel { width: calc(var(--cw) * .3); height: calc(var(--cw) * .15); min-width: 10px; min-height: 5px; background: #dc2626; border: 1px solid #450a0a; border-radius: 2px; display: inline-block; }
+
+/* ── centre ── */
+.ty-centre { border-radius: 9px; background: radial-gradient(circle at 50% 30%, #17555a, #0b2a33 75%); border: 1px solid rgba(255,255,255,.14); padding: 8px; display: flex; flex-direction: column; gap: 8px; min-height: 0; min-width: 0; overflow: hidden auto; }
+.ty-centre.wide { display: grid; grid-template-columns: 1fr 1.15fr; gap: 10px; align-content: center; }
+.ty-col { display: flex; flex-direction: column; gap: 7px; min-width: 0; justify-content: center; }
+.ty-title { display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 900; letter-spacing: .12em; font-size: .72rem; color: #fde68a; text-shadow: 0 2px 0 #0008; }
+.ty-players { display: grid; gap: 4px; }
+.ty-pl { display: flex; align-items: center; gap: 6px; padding: 4px 7px; border-radius: 8px; background: rgba(0,0,0,.35); border: 2px solid transparent; font-size: .62rem; }
+.ty-pl.act { border-color: var(--pc); box-shadow: 0 0 10px var(--pc); background: rgba(0,0,0,.5); }
+.ty-pl.out { opacity: .4; text-decoration: line-through; }
+.ty-pl i { font-style: normal; font-size: 1rem; }
+.ty-pl b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ty-pl span { font-family: var(--font-mono, monospace); font-weight: 800; color: #86efac; }
+.ty-pl small { color: #cbd5e1; font-size: .52rem; }
+.ty-diceRow { display: flex; justify-content: center; gap: 12px; }
+.ty-die { width: 46px; height: 46px; border-radius: 10px; background: linear-gradient(145deg, #fff, #d9dde3); color: #111; display: grid; place-items: center; font-size: 2.2rem; line-height: 1; box-shadow: 0 5px 0 #8b93a1, 0 8px 14px #0006; }
+.ty-die.roll { animation: tyTumble .35s linear infinite; }
+@keyframes tyTumble { 0% { transform: rotate(0) translateY(0); } 50% { transform: rotate(180deg) translateY(-6px); } 100% { transform: rotate(360deg) translateY(0); } }
+.ty-msg { margin: 0; padding: 6px 8px; border-radius: 8px; background: rgba(0,0,0,.4); font-size: .64rem; line-height: 1.4; text-align: center; min-height: 3.3em; display: grid; place-items: center; }
+.ty-card { padding: 7px 9px; border-radius: 8px; text-align: center; font-size: .64rem; line-height: 1.35; border: 2px dashed #fde68a; background: rgba(253,230,138,.12); }
+.ty-card b { display: block; letter-spacing: .1em; font-size: .56rem; color: #fde68a; margin-bottom: 2px; }
+.ty-actions { display: grid; gap: 6px; grid-template-columns: 1fr 1fr; }
+.ty-actions .full { grid-column: 1 / -1; }
+
+/* tactile buttons */
+.ty-btn { min-height: 44px; padding: 8px 10px; border: 0; border-radius: 12px; font-weight: 900; font-size: .72rem; letter-spacing: .02em; color: #fff; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-family: inherit;
+  background: linear-gradient(180deg, var(--b1, #22c55e), var(--b2, #15803d)); box-shadow: 0 4px 0 var(--b3, #14532d), 0 8px 14px #0005, inset 0 1px 0 rgba(255,255,255,.35); transition: transform .06s, box-shadow .06s; }
+.ty-btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--b3, #14532d), 0 3px 6px #0005, inset 0 1px 0 rgba(255,255,255,.3); }
+.ty-btn:disabled { opacity: .45; cursor: not-allowed; }
+.ty-btn.roll { --b1: #fbbf24; --b2: #d97706; --b3: #78350f; color: #1c1100; min-height: 52px; font-size: .86rem; }
+.ty-btn.red { --b1: #f87171; --b2: #dc2626; --b3: #7f1d1d; }
+.ty-btn.blue { --b1: #38bdf8; --b2: #0369a1; --b3: #0c4a6e; }
+.ty-btn.grey { --b1: #94a3b8; --b2: #475569; --b3: #1e293b; }
+.ty-btn.sm { min-height: 34px; padding: 5px 9px; font-size: .62rem; border-radius: 9px; }
+
+/* overlays: title-deed and build panel sit over the centre */
+.ty-sheet { position: absolute; z-index: 10; inset: 8% 6%; border-radius: 12px; background: #fbf7ea; color: #1b1b1b; box-shadow: 0 14px 40px #000c; display: flex; flex-direction: column; overflow: hidden; border: 2px solid #1b1b1b; }
+.ty-sheet.dark { background: #0f172a; color: #f8fafc; border-color: #fde68a; }
+.ty-sheet .hd { padding: 8px 10px; font-weight: 900; text-align: center; font-size: .8rem; border-bottom: 2px solid #1b1b1b; display: flex; align-items: center; gap: 6px; justify-content: center; }
+.ty-sheet.dark .hd { border-color: #fde68a55; }
+.ty-sheet .bd { padding: 9px 11px; overflow: auto; flex: 1; font-size: .66rem; line-height: 1.5; }
+.ty-sheet .ft { padding: 8px; display: flex; gap: 6px; justify-content: center; border-top: 1px solid #0003; }
+.ty-rent { width: 100%; border-collapse: collapse; }
+.ty-rent td { padding: 2px 0; } .ty-rent td:last-child { text-align: right; font-weight: 800; font-family: var(--font-mono, monospace); }
+.ty-set { padding: 7px; border-radius: 9px; background: rgba(255,255,255,.06); margin-bottom: 7px; }
+.ty-set h4 { margin: 0 0 5px; font-size: .68rem; display: flex; align-items: center; gap: 6px; }
+.ty-set h4 i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.ty-prop { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
+.ty-prop span { flex: 1; min-width: 0; }
+.ty-lv { display: inline-flex; gap: 2px; align-items: center; min-width: 40px; }
+
+/* start screen */
+.ty-setup { width: 100%; max-width: 420px; display: grid; gap: 12px; padding: 14px; border-radius: 16px; background: linear-gradient(160deg, #0f3d3e, #0b2a33); border: 1px solid rgba(255,255,255,.14); text-align: center; }
+.ty-setup h3 { margin: 0; letter-spacing: .14em; color: #fde68a; }
+.ty-setup p { margin: 0; font-size: .66rem; color: #cbd5e1; line-height: 1.5; }
+.ty-pick { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; }
+.ty-pick button { width: 46px; height: 46px; border-radius: 12px; border: 2px solid rgba(255,255,255,.2); background: #0006; font-size: 1.5rem; cursor: pointer; }
+.ty-pick button.on { border-color: #fde68a; box-shadow: 0 0 12px #fde68a; background: #fde68a22; }
+.ty-pick .cnt { width: 56px; font-weight: 900; font-size: 1rem; color: #fff; }
+.ty-over { position: absolute; inset: 0; z-index: 20; border-radius: 12px; background: rgba(2,6,23,.88); display: grid; place-content: center; gap: 10px; text-align: center; padding: 16px; }
+.ty-over h3 { margin: 0; color: #fde68a; }
+.ty-over p { margin: 0; font-size: .7rem; color: #e2e8f0; }
+.ty-rules { margin: 8px 0 0; max-width: 560px; font-size: .55rem; line-height: 1.5; color: #94a3b8; text-align: center; }

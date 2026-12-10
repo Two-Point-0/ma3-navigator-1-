@@ -1,13 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BusFront, MapPin, Users } from "lucide-react";
+import { BusFront, MapPin, Undo2, Users, Pause, Play, Shield, Zap, Timer } from "lucide-react";
 import DPad from "@/components/DPad";
+import "@/styles/games.css";
 
 type GameProps = { onStart?: () => void; onFinish?: (points: number) => void };
-const btnStyle = { justifyContent: "center" } as const;
 
-/** Shared bits: a "Play again" button and the line that tells the player how the score is counted. */
+/** Best scores live in this phone's storage only; every read and write is wrapped because storage can be blocked. */
+const readBest = (key: string) => { try { return Number(localStorage.getItem(`ma3_best_${key}`)) || 0; } catch { return 0; } };
+const writeBest = (key: string, value: number) => { try { localStorage.setItem(`ma3_best_${key}`, String(value)); } catch { /* storage blocked */ } };
+const buzz = (ms: number | number[] = 10) => { try { navigator.vibrate?.(ms); } catch { /* not supported */ } };
+
+/** Shared bits: a row of score chips and a "New game" button with the line that explains the score. */
+function Hud({ items }: { items: { label: string; value: string | number; tone?: "go" | "ready" | "stop" }[] }) {
+  return <div className="gx-hud">{items.map(item => <div key={item.label} className={`gx-chip ${item.tone ?? ""}`}><small>{item.label}</small><b>{item.value}</b></div>)}</div>;
+}
 function Footer({ text, onAgain }: { text: string; onAgain: () => void }) {
-  return <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10 }}><button className="btn btn-ghost" onClick={onAgain}>New game</button><small style={{ color: "var(--muted2)", lineHeight: 1.4 }}>{text}</small></div>;
+  return <div className="gx-foot"><button className="btn btn-ghost" onClick={onAgain}>New game</button><small>{text}</small></div>;
 }
 
 /* ───────────── 1. Matatu Match (memory cards) ───────────── */
@@ -18,28 +26,42 @@ export function MemoryGame({ onStart, onFinish }: GameProps) {
   const [open, setOpen] = useState<number[]>([]);
   const [done, setDone] = useState<Set<number>>(new Set());
   const [moves, setMoves] = useState(0);
+  const [streak, setStreak] = useState(0);
+  const [best, setBest] = useState(() => readBest("memory"));
+  const [wrong, setWrong] = useState<number[]>([]);
   const reported = useRef(false);
   useEffect(() => { onStart?.(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const won = done.size === cards.length;
   useEffect(() => {
     if (!won || reported.current) return;
-    reported.current = true; onFinish?.(Math.max(10, Math.min(100, 100 - (moves - 8) * 6)));
+    reported.current = true; buzz([40, 30, 80]);
+    if (!best || moves < best) { setBest(moves); writeBest("memory", moves); }
+    onFinish?.(Math.max(10, Math.min(100, 100 - (moves - 8) * 6)));
   }, [won]); // eslint-disable-line react-hooks/exhaustive-deps
   const flip = (index: number) => {
     if (open.length === 2 || open.includes(index) || done.has(index)) return;
+    buzz(6);
     const next = [...open, index]; setOpen(next);
     if (next.length === 2) {
       setMoves(m => m + 1);
+      const match = cards[next[0]] === cards[next[1]];
       window.setTimeout(() => {
-        if (cards[next[0]] === cards[next[1]]) setDone(current => new Set([...current, next[0], next[1]]));
+        if (match) { setDone(current => new Set([...current, next[0], next[1]])); setStreak(s => s + 1); buzz(20); }
+        else { setStreak(0); setWrong(next); window.setTimeout(() => setWrong([]), 350); }
         setOpen([]);
-      }, 650);
+      }, match ? 420 : 750);
     }
   };
-  const again = () => { onStart?.(); setCards(shuffled()); setOpen([]); setDone(new Set()); setMoves(0); reported.current = false; };
-  return <div>
-    <p style={{ fontSize: ".72rem", fontWeight: 700, marginBottom: 8 }}>{won ? `All matched in ${moves} moves!` : `Moves: ${moves} · matched ${done.size / 2}/8`}</p>
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 7 }}>{cards.map((face, index) => { const shown = open.includes(index) || done.has(index); return <button key={index} onClick={() => flip(index)} aria-label={shown ? face : "Hidden card"} style={{ aspectRatio: "1", fontSize: "1.7rem", borderRadius: 12, border: `2px solid ${done.has(index) ? "var(--go)" : "var(--border2)"}`, background: shown ? "rgba(255,255,255,.1)" : "rgba(217,119,6,.18)", color: "var(--white)", cursor: "pointer", transition: ".2s" }}>{shown ? face : "?"}</button>; })}</div>
+  const again = () => { onStart?.(); setCards(shuffled()); setOpen([]); setDone(new Set()); setMoves(0); setStreak(0); reported.current = false; };
+  return <div className="gx-wrap">
+    <Hud items={[{ label: "Moves", value: moves }, { label: "Pairs", value: `${done.size / 2}/8`, tone: "go" }, { label: "Streak", value: streak > 1 ? `🔥 ${streak}` : streak, tone: "ready" }, { label: "Best", value: best || "–" }]} />
+    <div className="mm-grid">{cards.map((face, index) => {
+      const shown = open.includes(index) || done.has(index);
+      return <button key={index} className={`mm-card${shown ? " flip" : ""}${done.has(index) ? " matched" : ""}${wrong.includes(index) ? " wrong" : ""}`} onClick={() => flip(index)} aria-label={shown ? face : "Hidden card"}>
+        <span className="mm-in"><span className="mm-back"><i>3</i></span><span className="mm-front">{face}</span></span>
+      </button>;
+    })}</div>
+    {won && <div className="gx-banner win">🎉 All matched in {moves} moves{best === moves ? " · new best!" : ""}</div>}
     <Footer text="Find all 8 pairs. Fewer moves = more points (best: 100)." onAgain={again} />
   </div>;
 }
@@ -70,137 +92,255 @@ function move(grid: Grid, dir: "L" | "R" | "U" | "D") {
   return { grid: g, gained, changed };
 }
 const canMove = (grid: Grid) => (["L", "R", "U", "D"] as const).some(d => move(grid, d).changed);
-const TILE: Record<number, string> = { 0: "rgba(255,255,255,.06)", 2: "#475569", 4: "#64748b", 8: "#d97706", 16: "#ea580c", 32: "#dc2626", 64: "#be123c", 128: "#16a34a", 256: "#15803d", 512: "#0e7490", 1024: "#4338ca", 2048: "#f5b301" };
 export function Game2048({ onStart, onFinish }: GameProps) {
   const [grid, setGrid] = useState<Grid>(() => addTile(addTile(empty())));
   const [score, setScore] = useState(0);
+  const [best, setBest] = useState(() => readBest("2048"));
   const [over, setOver] = useState(false);
+  const [wonAt, setWonAt] = useState<"none" | "asked" | "continued">("none");
+  const [undos, setUndos] = useState(3);
+  const [last, setLast] = useState<{ grid: Grid; score: number } | null>(null);
+  const [gain, setGain] = useState<{ id: number; n: number } | null>(null);
   const reported = useRef(false);
   const touch = useRef<[number, number] | null>(null);
   useEffect(() => { onStart?.(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const finish = useCallback((finalScore: number) => { if (reported.current) return; reported.current = true; setOver(true); onFinish?.(Math.min(100, Math.floor(finalScore / 40))); }, [onFinish]);
   const go = (dir: "L" | "R" | "U" | "D") => {
-    if (over) return;
+    if (over || wonAt === "asked") return;
     const result = move(grid, dir); if (!result.changed) return;
     const next = addTile(result.grid); const total = score + result.gained;
-    setGrid(next); setScore(total);
+    setLast({ grid, score }); setGrid(next); setScore(total);
+    if (result.gained) { setGain({ id: Date.now(), n: result.gained }); buzz(8); }
+    if (total > best) { setBest(total); writeBest("2048", total); }
+    if (wonAt === "none" && next.some(row => row.some(v => v >= 2048))) { setWonAt("asked"); buzz([40, 30, 80]); return; }
     if (!canMove(next)) finish(total);
   };
+  const undo = () => { if (!last || undos <= 0 || over) return; setGrid(last.grid); setScore(last.score); setLast(null); setUndos(n => n - 1); };
   useEffect(() => {
     const key = (event: KeyboardEvent) => { const map: Record<string, "L" | "R" | "U" | "D"> = { ArrowLeft: "L", ArrowRight: "R", ArrowUp: "U", ArrowDown: "D" }; if (map[event.key]) { event.preventDefault(); go(map[event.key]); } };
     window.addEventListener("keydown", key); return () => window.removeEventListener("keydown", key);
   });
-  const again = () => { onStart?.(); setGrid(addTile(addTile(empty()))); setScore(0); setOver(false); reported.current = false; };
-  return <div>
-    <p style={{ fontSize: ".72rem", fontWeight: 700, marginBottom: 8 }}>{over ? `Game over · score ${score}` : `Score ${score} · swipe or use the arrows`}</p>
-    <div onTouchStart={event => { touch.current = [event.touches[0].clientX, event.touches[0].clientY]; }} onTouchEnd={event => { if (!touch.current) return; const dx = event.changedTouches[0].clientX - touch.current[0], dy = event.changedTouches[0].clientY - touch.current[1]; touch.current = null; if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return; go(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "R" : "L") : (dy > 0 ? "D" : "U")); }}
-      style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 6, padding: 6, borderRadius: 14, background: "rgba(255,255,255,.05)", touchAction: "none", maxWidth: 340, margin: "0 auto" }}>
-      {grid.flat().map((value, index) => <div key={index} style={{ aspectRatio: "1", display: "grid", placeItems: "center", borderRadius: 10, background: TILE[value] ?? "#f5b301", color: "#fff", fontWeight: 800, fontSize: value > 999 ? ".9rem" : "1.15rem" }}>{value || ""}</div>)}
+  const again = () => { onStart?.(); setGrid(addTile(addTile(empty()))); setScore(0); setOver(false); setWonAt("none"); setUndos(3); setLast(null); reported.current = false; };
+  return <div className="gx-wrap">
+    <Hud items={[{ label: "Score", value: score, tone: "go" }, { label: "Best", value: best, tone: "ready" }, { label: "Undo", value: undos }]} />
+    <div className="g2-board" onTouchStart={event => { touch.current = [event.touches[0].clientX, event.touches[0].clientY]; }} onTouchEnd={event => { if (!touch.current) return; const dx = event.changedTouches[0].clientX - touch.current[0], dy = event.changedTouches[0].clientY - touch.current[1]; touch.current = null; if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return; go(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "R" : "L") : (dy > 0 ? "D" : "U")); }}>
+      {gain && <span key={gain.id} className="g2-gain">+{gain.n}</span>}
+      {grid.flat().map((value, index) => <div key={`${index}-${value}`} className={`g2-tile v${Math.min(value, 4096)}${value ? " pop" : ""}`}>{value || ""}</div>)}
+      {over && <div className="gx-overlay"><b>Game over</b><span>Score {score}</span><button className="btn btn-ready" onClick={again}>Try again</button></div>}
+      {wonAt === "asked" && <div className="gx-overlay"><b>🎉 2048!</b><span>You joined the big one.</span><div className="gx-row"><button className="btn btn-go" onClick={() => setWonAt("continued")}>Keep going</button><button className="btn btn-ready" onClick={() => finish(score)}>Finish</button></div></div>}
     </div>
+    <div className="gx-row"><button className="btn btn-ghost" onClick={undo} disabled={!last || undos <= 0 || over}><Undo2 size={14} /> Undo</button>{!over && <button className="btn btn-ready" onClick={() => finish(score)}>Finish and send my score</button>}</div>
     <DPad label="Move tiles" onPress={dir => go({ up: "U", down: "D", left: "L", right: "R" }[dir] as "L" | "R" | "U" | "D")} />
-    {!over && <button className="btn btn-ready" style={{ display: "flex", margin: "10px auto 0" }} onClick={() => finish(score)}>Finish and send my score</button>}
-    <Footer text="Merge equal tiles. Every 40 game points = 1 Route King point (max 100)." onAgain={again} />
+    <Footer text="Swipe, use the arrows or the pad. Merge equal tiles. Every 40 game points = 1 Route King point (max 100)." onAgain={again} />
   </div>;
 }
 
-/* ───────────── 3. Matatu Snake ───────────── */
+/* ───────────── 3. Matatu Snake: levels, roadworks, power-ups, combos ───────────── */
 const N = 18;
 type Pt = [number, number];
+type Power = { kind: "shield" | "slow" | "double"; at: Pt; expires: number };
+type Pop = { id: number; x: number; y: number; text: string };
+const POWER_ICON = { shield: "🛡️", slow: "⏱️", double: "✨" } as const;
+const same = (a: Pt, b: Pt) => a[0] === b[0] && a[1] === b[1];
+const START_SNAKE = (): Pt[] => [[9, 9], [8, 9], [7, 9]];
+
+type SnakeState = { snake: Pt[]; food: Pt; obstacles: Pt[]; power: Power | null; shield: boolean; slowUntil: number; doubleUntil: number; combo: number; lastEat: number; score: number; eaten: number; level: number };
+const freshSnake = (): SnakeState => ({ snake: START_SNAKE(), food: [13, 9], obstacles: [], power: null, shield: false, slowUntil: 0, doubleUntil: 0, combo: 1, lastEat: 0, score: 0, eaten: 0, level: 1 });
+
 export function SnakeGame({ onStart, onFinish }: GameProps) {
-  const [snake, setSnake] = useState<Pt[]>([[9, 9], [8, 9], [7, 9]]);
-  const [food, setFood] = useState<Pt>([13, 9]);
-  const [over, setOver] = useState(false);
-  const [eaten, setEaten] = useState(0);
+  const g = useRef<SnakeState>(freshSnake());
   const dir = useRef<Pt>([1, 0]); const queued = useRef<Pt>([1, 0]);
+  const [, force] = useState(0);
+  const [over, setOver] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [pops, setPops] = useState<Pop[]>([]);
+  const [best, setBest] = useState(() => readBest("snake"));
+  const [flash, setFlash] = useState("");
+  const overRef = useRef(false); const pausedRef = useRef(false);
   const reported = useRef(false); const touch = useRef<[number, number] | null>(null);
   useEffect(() => { onStart?.(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  pausedRef.current = paused;
+
   const turn = (d: Pt) => { if (d[0] === -dir.current[0] && d[1] === -dir.current[1]) return; queued.current = d; };
   useEffect(() => {
-    const key = (event: KeyboardEvent) => { const m: Record<string, Pt> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }; if (m[event.key]) { event.preventDefault(); turn(m[event.key]); } };
+    const key = (event: KeyboardEvent) => { const m: Record<string, Pt> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }; if (m[event.key]) { event.preventDefault(); turn(m[event.key]); } if (event.key === " ") setPaused(p => !p); };
     window.addEventListener("keydown", key); return () => window.removeEventListener("keydown", key);
   }, []);
+
+  const freeSpot = (state: SnakeState, margin = 0): Pt => {
+    for (let tries = 0; tries < 200; tries++) {
+      const spot: Pt = [Math.floor(Math.random() * N), Math.floor(Math.random() * N)];
+      const head = state.snake[0];
+      if (margin && Math.abs(spot[0] - head[0]) + Math.abs(spot[1] - head[1]) < margin) continue;
+      if (state.snake.some(p => same(p, spot)) || state.obstacles.some(p => same(p, spot)) || same(state.food, spot) || (state.power && same(state.power.at, spot))) continue;
+      return spot;
+    }
+    return [0, 0];
+  };
+  const pop = (x: number, y: number, text: string) => {
+    const id = Date.now() + Math.random();
+    setPops(list => [...list.slice(-4), { id, x, y, text }]);
+    window.setTimeout(() => setPops(list => list.filter(p => p.id !== id)), 800);
+  };
+
   useEffect(() => {
-    if (over) return;
-    const timer = window.setInterval(() => {
-      setSnake(current => {
+    let timer = 0;
+    const stepOnce = () => {
+      const s = g.current; const now = Date.now();
+      if (overRef.current) return;
+      if (!pausedRef.current) {
         dir.current = queued.current;
-        const head: Pt = [current[0][0] + dir.current[0], current[0][1] + dir.current[1]];
-        if (head[0] < 0 || head[1] < 0 || head[0] >= N || head[1] >= N || current.some(([x, y]) => x === head[0] && y === head[1])) { setOver(true); return current; }
-        const ate = head[0] === food[0] && head[1] === food[1];
-        const next = [head, ...current]; if (!ate) next.pop();
-        if (ate) {
-          setEaten(count => count + 1);
-          let spot: Pt; do { spot = [Math.floor(Math.random() * N), Math.floor(Math.random() * N)]; } while (next.some(([x, y]) => x === spot[0] && y === spot[1]));
-          setFood(spot);
+        let head: Pt = [s.snake[0][0] + dir.current[0], s.snake[0][1] + dir.current[1]];
+        const wall = head[0] < 0 || head[1] < 0 || head[0] >= N || head[1] >= N;
+        const rock = !wall && s.obstacles.findIndex(p => same(p, head));
+        const body = !wall && s.snake.slice(0, -1).some(p => same(p, head));
+        if (wall || (typeof rock === "number" && rock >= 0) || body) {
+          if (s.shield) {
+            s.shield = false; buzz(30); setFlash("Shield used!"); window.setTimeout(() => setFlash(""), 900);
+            if (wall) head = [(head[0] + N) % N, (head[1] + N) % N];
+            else if (typeof rock === "number" && rock >= 0) s.obstacles.splice(rock, 1);
+          } else { overRef.current = true; setOver(true); buzz([60, 40, 90]); force(v => v + 1); return; }
         }
-        return next;
-      });
-    }, Math.max(95, 185 - eaten * 7));
-    return () => window.clearInterval(timer);
-  }, [over, food, eaten]);
-  useEffect(() => { if (over && !reported.current) { reported.current = true; onFinish?.(Math.min(100, eaten * 5)); } }, [over]); // eslint-disable-line react-hooks/exhaustive-deps
-  const again = () => { onStart?.(); setSnake([[9, 9], [8, 9], [7, 9]]); setFood([13, 9]); dir.current = [1, 0]; queued.current = [1, 0]; setEaten(0); setOver(false); reported.current = false; };
-  return <div>
-    <p style={{ fontSize: ".78rem", fontWeight: 800, marginBottom: 8, textAlign: "center" }}>{over ? `Trip ended · ${eaten} passenger${eaten === 1 ? "" : "s"} picked up` : `Passenger pickups · ${eaten}`}</p>
-    <div onTouchStart={event => { touch.current = [event.touches[0].clientX, event.touches[0].clientY]; }} onTouchEnd={event => { if (!touch.current) return; const dx = event.changedTouches[0].clientX - touch.current[0], dy = event.changedTouches[0].clientY - touch.current[1]; touch.current = null; if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) return; turn(Math.abs(dx) > Math.abs(dy) ? [dx > 0 ? 1 : -1, 0] : [0, dy > 0 ? 1 : -1]); }} style={{ touchAction: "none", width: "min(94vw, 62dvh, 560px)", margin: "0 auto" }}>
-      <svg viewBox={`0 0 ${N} ${N}`} role="img" aria-label="Nairobi road grid. Drive the matatu to the waiting passenger at the green stage." style={{ width: "100%", display: "block", borderRadius: 18, background: "#0b1020", border: "2px solid rgba(245,179,1,.55)", boxShadow: "0 12px 36px #0008" }}>
-        <defs><pattern id="nairobi-road-grid" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M 1 0 L 0 0 0 1" fill="none" stroke="#294050" strokeWidth=".025" /></pattern></defs>
-        <rect width={N} height={N} fill="#102333" /><rect width={N} height={N} fill="url(#nairobi-road-grid)" />
-        {[3, 9, 15].map(pos => <g key={pos}><path d={`M${pos} 0V18 M0 ${pos}H18`} stroke="#263443" strokeWidth=".9" /><path d={`M${pos} 0V18 M0 ${pos}H18`} stroke="#f5b301" strokeWidth=".035" strokeDasharray=".22 .24" /></g>)}
-        {snake.slice(1).map(([x, y], i) => <g key={`bus-${i}`}><rect x={x + .1} y={y + .1} width=".8" height=".8" rx=".25" fill="#16a34a" stroke="#bcf7d0" strokeWidth=".08" /><path d={`M${x + .28} ${y + .38}h.44`} stroke="#07121d" strokeWidth=".08" /></g>)}
-        <g transform={`translate(${snake[0][0] + .5} ${snake[0][1] + .5}) rotate(${Math.atan2(dir.current[1], dir.current[0]) * 180 / Math.PI})`}><rect x="-.46" y="-.36" width=".92" height=".72" rx=".2" fill="#f5b301" stroke="#fff6c9" strokeWidth=".06" /><rect x=".06" y="-.26" width=".3" height=".52" rx=".07" fill="#0b1020" /><rect x="-.3" y="-.18" width=".22" height=".36" rx=".05" fill="#fff6c9" opacity=".55" /><circle cx=".46" cy="-.22" r=".08" fill="#fff" /><circle cx=".46" cy=".22" r=".08" fill="#fff" /></g>
-        <circle cx={food[0] + .5} cy={food[1] + .5} r=".48" fill="#16a34a" stroke="#d1fae5" strokeWidth=".09"><animate attributeName="r" values=".42;.52;.42" dur="1s" repeatCount="indefinite" /></circle><text x={food[0] + .5} y={food[1] + .78} textAnchor="middle" fontSize=".66">🧍</text>
-        <text x="1" y="2" fill="#f5b301" fontSize=".55" fontWeight="700">STAGE</text><text x="12" y="17" fill="#e2e8f0" fontSize=".52">CBD ROUTE</text>
-      </svg>
+        const ate = same(head, s.food);
+        s.snake = [head, ...s.snake]; if (!ate) s.snake.pop();
+        if (s.power && same(head, s.power.at)) {
+          const kind = s.power.kind; s.power = null; buzz(20);
+          if (kind === "shield") { s.shield = true; pop(head[0], head[1], "Shield"); }
+          else if (kind === "slow") { s.slowUntil = now + 7000; pop(head[0], head[1], "Slow-mo"); }
+          else { s.doubleUntil = now + 9000; pop(head[0], head[1], "2× points"); }
+        }
+        if (s.power && s.power.expires < now) s.power = null;
+        if (ate) {
+          s.combo = now - s.lastEat < 5000 ? Math.min(5, s.combo + 1) : 1; s.lastEat = now;
+          const gained = 10 * s.combo * (now < s.doubleUntil ? 2 : 1);
+          s.score += gained; s.eaten += 1; buzz(12);
+          pop(head[0], head[1], `+${gained}${s.combo > 1 ? ` ×${s.combo}` : ""}`);
+          const level = 1 + Math.floor(s.eaten / 5);
+          if (level > s.level) {
+            s.level = level; setFlash(`Level ${level}! Roadworks ahead`); window.setTimeout(() => setFlash(""), 1200);
+            for (let i = 0; i < 2 + Math.min(level, 4); i++) s.obstacles.push(freeSpot(s, 5));
+          }
+          s.food = freeSpot(s);
+          if (s.eaten % 4 === 0 && !s.power) s.power = { kind: (["shield", "slow", "double"] as const)[Math.floor(Math.random() * 3)], at: freeSpot(s), expires: now + 10000 };
+        } else if (now - s.lastEat > 5000) s.combo = 1;
+        force(v => v + 1);
+      }
+      const delay = Math.max(70, 190 - g.current.level * 9 - g.current.eaten * 2) + (Date.now() < g.current.slowUntil ? 70 : 0);
+      timer = window.setTimeout(stepOnce, delay);
+    };
+    timer = window.setTimeout(stepOnce, 400);
+    return () => window.clearTimeout(timer);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!over || reported.current) return;
+    reported.current = true;
+    const s = g.current; if (s.score > best) { setBest(s.score); writeBest("snake", s.score); }
+    onFinish?.(Math.min(100, s.eaten * 5));
+  }, [over]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const again = () => { onStart?.(); g.current = freshSnake(); dir.current = [1, 0]; queued.current = [1, 0]; overRef.current = false; setOver(false); setPaused(false); setPops([]); reported.current = false; force(v => v + 1); };
+  const s = g.current; const now = Date.now();
+  const angle = Math.atan2(dir.current[1], dir.current[0]) * 180 / Math.PI;
+  return <div className="gx-wrap">
+    <Hud items={[{ label: "Score", value: s.score, tone: "go" }, { label: "Level", value: s.level, tone: "ready" }, { label: "Combo", value: `×${s.combo}`, tone: s.combo > 1 ? "stop" : undefined }, { label: "Best", value: best || "–" }]} />
+    <div className="sn-power">
+      <span className={s.shield ? "on" : ""}><Shield size={12} /> Shield</span>
+      <span className={now < s.slowUntil ? "on" : ""}><Timer size={12} /> Slow-mo</span>
+      <span className={now < s.doubleUntil ? "on" : ""}><Zap size={12} /> 2× points</span>
+      <button className="sn-pause" onClick={() => setPaused(p => !p)} aria-label={paused ? "Resume" : "Pause"}>{paused ? <Play size={13} /> : <Pause size={13} />}</button>
     </div>
-    <DPad label="Drive" onPress={dir => turn({ up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[dir] as Pt)} />
-    <Footer text="Drive to the green stage to pick up one passenger. Avoid the road edge and your own route. 5 points per passenger." onAgain={again} />
+    <div className="sn-board" onTouchStart={event => { touch.current = [event.touches[0].clientX, event.touches[0].clientY]; }} onTouchEnd={event => { if (!touch.current) return; const dx = event.changedTouches[0].clientX - touch.current[0], dy = event.changedTouches[0].clientY - touch.current[1]; touch.current = null; if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) return; turn(Math.abs(dx) > Math.abs(dy) ? [dx > 0 ? 1 : -1, 0] : [0, dy > 0 ? 1 : -1]); }}>
+      <svg viewBox={`0 0 ${N} ${N}`} role="img" aria-label="Nairobi road grid. Drive the matatu to the waiting passengers and avoid roadworks.">
+        <defs>
+          <linearGradient id="sn-road" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#16283a" /><stop offset="1" stopColor="#0a1420" /></linearGradient>
+          <radialGradient id="sn-glow"><stop offset="0" stopColor="#fde68a" stopOpacity=".9" /><stop offset="1" stopColor="#f59e0b" stopOpacity="0" /></radialGradient>
+        </defs>
+        <rect width={N} height={N} fill="url(#sn-road)" />
+        {[3, 9, 15].map(pos => <g key={pos}><path d={`M${pos + .5} 0V18 M0 ${pos + .5}H18`} stroke="#22344a" strokeWidth="1" /><path d={`M${pos + .5} 0V18 M0 ${pos + .5}H18`} stroke="#f5b301" strokeWidth=".05" strokeDasharray=".3 .3" opacity=".8" /></g>)}
+        {s.obstacles.map(([x, y], i) => <g key={`rw-${i}`}><rect x={x + .08} y={y + .08} width=".84" height=".84" rx=".14" fill="#7c2d12" stroke="#fb923c" strokeWidth=".07" /><path d={`M${x + .1} ${y + .9} L${x + .9} ${y + .1}`} stroke="#fde047" strokeWidth=".12" /><text x={x + .5} y={y + .72} textAnchor="middle" fontSize=".6">🚧</text></g>)}
+        {s.power && <g><circle cx={s.power.at[0] + .5} cy={s.power.at[1] + .5} r=".85" fill="url(#sn-glow)"><animate attributeName="opacity" values=".4;1;.4" dur=".8s" repeatCount="indefinite" /></circle><text x={s.power.at[0] + .5} y={s.power.at[1] + .78} textAnchor="middle" fontSize=".8">{POWER_ICON[s.power.kind]}</text></g>}
+        {s.snake.slice(1).map(([x, y], i) => <g key={`bus-${i}`} opacity={1 - i * .015}><rect x={x + .08} y={y + .1} width=".84" height=".8" rx=".22" fill={i % 2 ? "#15803d" : "#16a34a"} stroke="#bbf7d0" strokeWidth=".06" /><rect x={x + .2} y={y + .22} width=".6" height=".22" rx=".06" fill="#0b1b16" opacity=".75" /></g>)}
+        <g transform={`translate(${s.snake[0][0] + .5} ${s.snake[0][1] + .5}) rotate(${angle})`}>
+          {s.shield && <circle r=".78" fill="none" stroke="#38bdf8" strokeWidth=".1"><animate attributeName="opacity" values=".4;1;.4" dur=".7s" repeatCount="indefinite" /></circle>}
+          <rect x="-.46" y="-.36" width=".92" height=".72" rx=".2" fill="#f5b301" stroke="#fff6c9" strokeWidth=".06" /><rect x=".06" y="-.26" width=".3" height=".52" rx=".07" fill="#0b1020" /><rect x="-.3" y="-.18" width=".22" height=".36" rx=".05" fill="#fff6c9" opacity=".55" /><circle cx=".46" cy="-.22" r=".09" fill="#fff" /><circle cx=".46" cy=".22" r=".09" fill="#fff" />
+        </g>
+        <circle cx={s.food[0] + .5} cy={s.food[1] + .5} r=".46" fill="#16a34a" stroke="#d1fae5" strokeWidth=".09"><animate attributeName="r" values=".4;.52;.4" dur="1s" repeatCount="indefinite" /></circle><text x={s.food[0] + .5} y={s.food[1] + .78} textAnchor="middle" fontSize=".66">🧍</text>
+        {pops.map(p => <text key={p.id} className="sn-pop" x={p.x + .5} y={p.y} textAnchor="middle" fontSize=".7" fontWeight="800" fill="#fde68a" stroke="#0b1020" strokeWidth=".06">{p.text}</text>)}
+        <text x="1" y="1.6" fill="#f5b301" fontSize=".5" fontWeight="700" opacity=".7">STAGE</text>
+      </svg>
+      {flash && <div className="sn-flash">{flash}</div>}
+      {paused && !over && <div className="gx-overlay"><b>Paused</b><button className="btn btn-go" onClick={() => setPaused(false)}>Resume</button></div>}
+      {over && <div className="gx-overlay"><b>Trip ended</b><span>{s.eaten} passenger{s.eaten === 1 ? "" : "s"} · {s.score} points · level {s.level}</span><button className="btn btn-ready" onClick={again}>Drive again</button></div>}
+    </div>
+    <DPad label="Drive" onPress={d => turn({ up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[d] as Pt)} />
+    <Footer text="Pick up passengers (🧍). Chain pickups within 5 seconds for a combo up to ×5. Grab 🛡️ ⏱️ ✨ power-ups. Roadworks 🚧 appear every 5 pickups. Route King: 5 points per passenger." onAgain={again} />
   </div>;
 }
 
 /* ───────────── 4. Matatu Stage Rush: a bus arrives at stops to collect waiting passengers. ───────────── */
 export function WhackGame({ onStart, onFinish }: GameProps) {
   const [lit, setLit] = useState<number | null>(null);
+  const [gold, setGold] = useState(false);
   const [queues, setQueues] = useState<number[]>(Array(9).fill(0));
   const [passengers, setPassengers] = useState(0); const [misses, setMisses] = useState(0);
+  const [combo, setCombo] = useState(0);
+  const [best, setBest] = useState(() => readBest("rush"));
   const [left, setLeft] = useState(30); const [running, setRunning] = useState(false);
-  const reported = useRef(false);
+  const [burst, setBurst] = useState<{ id: number; stop: number; text: string } | null>(null);
+  const reported = useRef(false); const litRef = useRef<number | null>(null);
   const stops = ["Kencom", "Ngara", "Rongai", "Westlands", "Umoja", "Githurai", "Kasarani", "Eastleigh", "Kibera"];
-  const start = () => { onStart?.(); setPassengers(0); setMisses(0); setQueues(Array(9).fill(0)); setLeft(30); setLit(null); reported.current = false; setRunning(true); };
+  const start = () => { onStart?.(); setPassengers(0); setMisses(0); setCombo(0); setQueues(Array(9).fill(0)); setLeft(30); setLit(null); litRef.current = null; setGold(false); reported.current = false; setRunning(true); };
+  const speedStage = left > 20 ? 0 : left > 10 ? 1 : 2; // the route gets busier as the shift goes on
   useEffect(() => {
     if (!running) return;
     const tick = window.setInterval(() => setLeft(value => value - 1), 1000);
     const pop = window.setInterval(() => {
       const stop = Math.floor(Math.random() * stops.length);
-      setLit(stop);
+      if (litRef.current !== null) setCombo(0); // an unserved stage breaks the combo
+      litRef.current = stop; setLit(stop);
+      setGold(Math.random() < .18);
       setQueues(current => current.map((count, index) => index === stop ? Math.min(5, Math.max(count, 1 + Math.floor(Math.random() * 3))) : count));
-    }, 1150);
+    }, [1150, 900, 720][speedStage]);
     return () => { window.clearInterval(tick); window.clearInterval(pop); };
-  }, [running]);
-  useEffect(() => { if (running && left <= 0) { setRunning(false); setLit(null); if (!reported.current) { reported.current = true; onFinish?.(Math.max(0, Math.min(100, passengers * 5 - misses * 2))); } } }, [left]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [running, speedStage]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (running && left <= 0) {
+      setRunning(false); setLit(null);
+      if (!reported.current) {
+        reported.current = true;
+        if (passengers > best) { setBest(passengers); writeBest("rush", passengers); }
+        onFinish?.(Math.max(0, Math.min(100, passengers * 5 - misses * 2)));
+      }
+    }
+  }, [left]); // eslint-disable-line react-hooks/exhaustive-deps
   const tap = (index: number) => {
     if (!running) return;
     if (index === lit && queues[index] > 0) {
-      const picked = queues[index]; setPassengers(value => value + picked); setQueues(current => current.map((count, i) => i === index ? 0 : count)); setLit(null);
-    } else setMisses(value => value + 1);
+      const nextCombo = combo + 1;
+      const picked = queues[index] * (gold ? 2 : 1) + (nextCombo >= 3 ? 1 : 0);
+      setPassengers(value => value + picked); setCombo(nextCombo); buzz(12);
+      setBurst({ id: Date.now(), stop: index, text: `+${picked}${gold ? " ⭐" : ""}` });
+      setQueues(current => current.map((count, i) => i === index ? 0 : count)); litRef.current = null; setLit(null); setGold(false);
+    } else { setMisses(value => value + 1); setCombo(0); buzz(25); }
   };
-  return <div style={{ width: "100%", maxWidth: 760, margin: "0 auto" }}>
-    <div className="ios-glass" style={{ padding: 10, margin: "0 auto 10px", maxWidth: 560, display: "flex", alignItems: "center", gap: 10 }}>
-      <BusFront size={22} style={{ color: "var(--ready)", flexShrink: 0 }} /><span style={{ flex: 1, fontSize: ".7rem", lineHeight: 1.4 }}>{running ? `Bus at ${lit === null ? "next stop" : stops[lit]} · tap the lit stage to board its queue.` : left <= 0 ? "Shift finished. Start another run to improve your pickups." : "Run a Nairobi route: tap your bus at a stage to collect the waiting passengers."}</span><b style={{ color: left < 8 ? "var(--stop)" : "var(--go)", fontFamily: "var(--font-mono)" }}>{left}s</b>
-    </div>
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 8, width: "min(94vw, 62dvh, 560px)", margin: "0 auto", padding: 10, border: "1px solid rgba(245,179,1,.4)", borderRadius: 20, background: "linear-gradient(145deg,#172c39,#09111a)", boxShadow: "0 18px 48px #0008" }}>
+  return <div className="gx-wrap sr-wrap">
+    <Hud items={[{ label: "Time", value: `${Math.max(0, left)}s`, tone: left < 8 ? "stop" : "go" }, { label: "Passengers", value: passengers, tone: "go" }, { label: "Combo", value: combo > 1 ? `🔥 ×${combo}` : "–", tone: "ready" }, { label: "Best", value: best || "–" }]} />
+    <div className="sr-banner"><BusFront size={22} /><span>{running ? `Bus at ${lit === null ? "next stop" : stops[lit]}${gold ? " ⭐ gold fare ×2" : ""} · tap the lit stage to board its queue.` : left <= 0 ? `Shift finished · ${passengers} passengers. Start another run to beat your best.` : "Run a Nairobi route: tap the lit stage to collect the waiting passengers. Chain 3 for bonus riders."}</span></div>
+    <div className="sr-grid">
       {stops.map((name, index) => {
         const active = index === lit, count = queues[index];
-        return <button key={name} onClick={() => tap(index)} aria-label={`${name} stage${count ? `, ${count} waiting passengers` : ""}${active ? ", bus is here" : ""}`} style={{ aspectRatio: "1", minWidth: 0, display: "flex", flexDirection: "column", justifyContent: "space-between", alignItems: "center", padding: "8% 4%", borderRadius: 14, color: "var(--white)", border: `1.5px solid ${active ? "#f5b301" : count ? "#16a34a" : "#344454"}`, background: active ? "radial-gradient(circle at 50% 45%,#59421b,#13212b 75%)" : "linear-gradient(145deg,#172631,#0b141d)", boxShadow: active ? "0 0 22px #f5b30155" : count ? "inset 0 0 18px #16a34a25" : "none", cursor: running ? "pointer" : "default", transform: active ? "translateY(-3px)" : "none", transition: ".16s" }}>
-          <span style={{ display: "flex", width: "100%", justifyContent: "space-between", alignItems: "center", color: "var(--muted2)", fontSize: ".6rem" }}><MapPin size={12} style={{ color: active ? "var(--ready)" : "var(--muted2)" }} /> STAGE {index + 1}</span>
-          <span style={{ minHeight: 28, display: "grid", placeItems: "center" }}>{active ? <BusFront size={28} style={{ color: "var(--ready)" }} /> : count ? <Users size={24} style={{ color: "var(--go)" }} /> : <span style={{ color: "#526273", fontSize: ".65rem" }}>ROAD</span>}</span>
-          <b style={{ fontSize: ".68rem", textAlign: "center" }}>{name}</b>
-          <small style={{ color: count ? "var(--go)" : "var(--muted2)", fontSize: ".58rem" }}>{count ? `${count} waiting` : "No queue"}</small>
+        return <button key={name} onClick={() => tap(index)} className={`sr-stop${active ? " active" : ""}${active && gold ? " gold" : ""}${count ? " queue" : ""}`} aria-label={`${name} stage${count ? `, ${count} waiting passengers` : ""}${active ? ", bus is here" : ""}`}>
+          <span className="sr-top"><MapPin size={12} /> STAGE {index + 1}</span>
+          <span className="sr-mid">{active ? <BusFront size={30} /> : count ? <Users size={24} /> : <span className="sr-road">ROAD</span>}</span>
+          <b>{name}</b>
+          <small>{count ? `${count} waiting` : "No queue"}</small>
+          {burst && burst.stop === index && <i key={burst.id} className="sr-burst">{burst.text}</i>}
         </button>;
       })}
     </div>
-    <div style={{ display: "flex", justifyContent: "center", gap: 18, margin: "10px auto 0", color: "var(--muted2)", fontSize: ".64rem" }}><span>Passengers <b style={{ color: "var(--go)" }}>{passengers}</b></span><span>Missed taps <b style={{ color: "var(--ready)" }}>{misses}</b></span></div>
-    {!running && <button className="btn btn-ready" style={{ display: "flex", margin: "12px auto 0", justifyContent: "center", minWidth: 170 }} onClick={start}>{left <= 0 ? "Start another shift" : "Start route"}</button>}
-    <small style={{ display: "block", color: "var(--muted2)", marginTop: 8, lineHeight: 1.4, textAlign: "center" }}>Board the bus when it reaches a stage with people waiting. Each passenger is worth 5 Route King points, up to 100.</small>
+    <div className="gx-row"><span className="gx-mini">Missed taps <b>{misses}</b></span></div>
+    {!running && <button className="btn btn-ready gx-big" onClick={start}>{left <= 0 ? "Start another shift" : "Start route"}</button>}
+    <small className="gx-note">Each passenger is worth 5 Route King points (up to 100). Missed taps cost 2. The route gets busier every 10 seconds.</small>
   </div>;
 }

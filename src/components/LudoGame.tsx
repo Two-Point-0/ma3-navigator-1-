@@ -4,6 +4,7 @@ import { Bot, Copy, Globe2, Smartphone, Users } from "lucide-react";
 import { toast } from "sonner";
 import DicePopup from "@/components/DicePopup";
 import { FINISH, SAFE, SEAT_COLOUR, SEAT_NAME, START, SEATS, computerChoice, newGame, reduce, type LudoAction, type LudoSeat, type LudoState, type Seat } from "@/lib/ludoRules";
+import "@/styles/games.css";
 import { localIdentity, openRoom, rememberName, type Room, type RoomMember } from "@/lib/roomTransport";
 
 /* ─── Board: a 15 x 15 grid with a 52-square shared track. Each colour enters at its own arm of the cross. ─── */
@@ -207,29 +208,45 @@ export default function LudoGame({ onFinish, onStart, joinCode }: Props) {
 
   return <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, width: "100%" }}>
     <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "center" }}>
-      {state.seats.map(item => <motion.div key={item.seat} animate={{ scale: state.turn === item.seat && state.phase !== "over" ? 1.06 : 1 }} style={{ padding: "5px 10px", borderRadius: 99, fontSize: ".6rem", fontWeight: 700, background: state.turn === item.seat ? `${SEAT_COLOUR[item.seat]}33` : "rgba(255,255,255,.04)", border: `1.5px solid ${state.turn === item.seat ? SEAT_COLOUR[item.seat] : "var(--border)"}`, color: SEAT_COLOUR[item.seat] }}>
+      {state.seats.map(item => <motion.div key={item.seat} animate={{ scale: state.turn === item.seat && state.phase !== "over" ? 1.06 : 1 }} className={`lu-seat${state.turn === item.seat && state.phase !== "over" ? " turn" : ""}`} style={{ color: SEAT_COLOUR[item.seat], padding: "6px 12px", borderRadius: 99, fontSize: ".62rem", fontWeight: 700, background: state.turn === item.seat ? `${SEAT_COLOUR[item.seat]}33` : "rgba(255,255,255,.04)", border: `1.5px solid ${state.turn === item.seat ? SEAT_COLOUR[item.seat] : "var(--border)"}` }}>
         {item.name.length > 16 ? item.name.slice(0, 15) + "…" : item.name} · {home(item.seat)}/4
       </motion.div>)}
     </div>
     <p aria-live="polite" style={{ margin: 0, minHeight: 32, textAlign: "center", fontSize: ".74rem", fontWeight: 700 }}>{state.msg}</p>
-    <svg viewBox="0 0 15 15" style={{ width: "min(100%, calc(100dvh - 250px))", aspectRatio: "1", borderRadius: 14, background: "#0b1020", boxShadow: "0 12px 40px rgba(0,0,0,.5)" }} role="img" aria-label="Ludo board">
+    <svg className="lu-board" viewBox="0 0 15 15" style={{ width: "min(100%, calc(100dvh - 250px))", aspectRatio: "1", borderRadius: 16, background: "radial-gradient(circle at 50% 40%, #16213b, #080c18)", border: "3px solid #3b2a12", boxShadow: "0 0 0 2px #f5b30166" }} role="img" aria-label="Ludo board">
+      <defs>
+        <radialGradient id="lu-tok" cx=".35" cy=".3" r=".8"><stop offset="0" stopColor="#fff" stopOpacity=".85" /><stop offset=".4" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor="#000" stopOpacity=".45" /></radialGradient>
+        <linearGradient id="lu-cell" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".55" /><stop offset="1" stopColor="#000" stopOpacity=".12" /></linearGradient>
+      </defs>
       {SEATS.map(seat => { const active = state.seats.some(item => item.seat === seat); const [bx, by] = BASE_BOX[seat]; return <g key={seat}>
-        <rect x={bx} y={by} width="6" height="6" fill={SEAT_COLOUR[seat]} opacity={active ? 0.45 : 0.12} />
-        <rect x={bx + 1} y={by + 1} width="4" height="4" rx=".7" fill="rgba(255,255,255,.1)" />
+        <rect x={bx + .05} y={by + .05} width="5.9" height="5.9" rx=".5" fill={SEAT_COLOUR[seat]} opacity={active ? 0.55 : 0.14} />
+        <rect x={bx + 1} y={by + 1} width="4" height="4" rx="1" fill="rgba(8,12,24,.55)" stroke="rgba(255,255,255,.25)" strokeWidth=".06" />
+        {BASE[seat].map(([cx, cy], k) => <circle key={k} cx={cx} cy={cy} r=".55" fill="rgba(255,255,255,.1)" stroke={SEAT_COLOUR[seat]} strokeWidth=".08" />)}
       </g>; })}
       {TRACK.map(([c, r], i) => { const owner = SEATS.find(seat => START[seat] === i); return <g key={i}>
-        <rect x={c} y={r} width="1" height="1" fill={owner !== undefined ? SEAT_COLOUR[owner] : "#e5e7eb"} stroke="#0b1020" strokeWidth=".06" />
-        {SAFE.has(i) && owner === undefined && <text x={c + .5} y={r + .72} textAnchor="middle" fontSize=".7" fill="#9ca3af">★</text>}
+        <rect x={c + .03} y={r + .03} width=".94" height=".94" rx=".16" fill={owner !== undefined ? SEAT_COLOUR[owner] : "#f1f5f9"} stroke="#0b1020" strokeWidth=".05" />
+        <rect x={c + .03} y={r + .03} width=".94" height=".94" rx=".16" fill="url(#lu-cell)" />
+        {SAFE.has(i) && owner === undefined && <text x={c + .5} y={r + .74} textAnchor="middle" fontSize=".8" fill="#f59e0b" stroke="#78350f" strokeWidth=".02">★</text>}
+        {owner !== undefined && <text x={c + .5} y={r + .7} textAnchor="middle" fontSize=".62" fill="#fff" opacity=".9">▶</text>}
       </g>; })}
-      {SEATS.map(seat => HOME_COL[seat].map(([c, r], i) => <rect key={`${seat}-${i}`} x={c} y={r} width="1" height="1" fill={SEAT_COLOUR[seat]} stroke="#0b1020" strokeWidth=".06" opacity={.45 + i * .1} />))}
+      {SEATS.map(seat => HOME_COL[seat].map(([c, r], i) => <rect key={`${seat}-${i}`} x={c + .03} y={r + .03} width=".94" height=".94" rx=".16" fill={SEAT_COLOUR[seat]} stroke="#0b1020" strokeWidth=".05" opacity={.5 + i * .1} />))}
       <polygon points="6,6 9,6 7.5,7.5" fill={SEAT_COLOUR[1]} /><polygon points="9,6 9,9 7.5,7.5" fill={SEAT_COLOUR[2]} /><polygon points="6,9 9,9 7.5,7.5" fill={SEAT_COLOUR[3]} /><polygon points="6,6 6,9 7.5,7.5" fill={SEAT_COLOUR[0]} />
+      <circle cx="7.5" cy="7.5" r=".42" fill="#fff" opacity=".9" /><text x="7.5" y="7.72" textAnchor="middle" fontSize=".6" fill="#0b1020">★</text>
+      {/* where each movable piece would land: a dashed ring so the choice is clear */}
+      {state.phase === "move" && myTurn && state.roll !== null && movable.map(i => {
+        const from = state.tokens[state.turn][i]; const target = from === -1 ? 0 : from + state.roll!;
+        const [fx, fy] = where(state.turn, from, i), [tx, ty] = where(state.turn, target, i);
+        return <g key={`dest-${i}`} pointerEvents="none"><line x1={fx} y1={fy} x2={tx} y2={ty} stroke="#fff" strokeOpacity=".35" strokeWidth=".1" strokeDasharray=".2 .2" /><circle cx={tx} cy={ty} r=".5" fill="none" stroke={SEAT_COLOUR[state.turn]} strokeWidth=".12" strokeDasharray=".18 .12"><animate attributeName="r" values=".4;.58;.4" dur="1s" repeatCount="indefinite" /></circle></g>;
+      })}
       {state.seats.flatMap(item => state.tokens[item.seat].map((p, i) => {
         const [x, y] = where(item.seat, p, i);
         const canMove = item.seat === state.turn && movable.includes(i);
         return <g key={`${item.seat}${i}`} onClick={() => canMove && act({ type: "move", index: i })} style={{ transform: `translate(${x}px,${y}px)`, transition: "transform .4s cubic-bezier(.34,1.4,.64,1)", cursor: canMove ? "pointer" : "default" }}>
           {canMove && <><circle r=".95" fill="transparent" /><circle r=".62" fill="none" stroke="#fff" strokeWidth=".14"><animate attributeName="r" values=".5;.82;.5" dur=".9s" repeatCount="indefinite" /><animate attributeName="opacity" values="1;.3;1" dur=".9s" repeatCount="indefinite" /></circle></>}
+          <ellipse cx=".05" cy=".22" rx=".38" ry=".2" fill="#000" opacity=".4" />
           <circle r={canMove ? .46 : .4} fill={SEAT_COLOUR[item.seat]} stroke={canMove ? "#fff" : "#0b1020"} strokeWidth=".12" />
-          <circle r=".16" fill="rgba(255,255,255,.55)" />
+          <circle r={canMove ? .46 : .4} fill="url(#lu-tok)" />
+          <circle r=".15" fill="rgba(255,255,255,.7)" />
         </g>;
       }))}
     </svg>

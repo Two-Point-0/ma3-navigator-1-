@@ -71,6 +71,9 @@ const MapLibreView = forwardRef<MapLibreHandle, MapLibreViewProps>(function MapL
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const [ready, setReady] = useState(false);
+  // 3D view: tilts the map so buildings and flight lines stand up. The choice is remembered for every map page.
+  const [tilt, setTilt] = useState<boolean>(() => { try { return localStorage.getItem("ma3_map3d") === "1"; } catch { return false; } });
+  const toggleTilt = () => setTilt(on => { const next = !on; try { localStorage.setItem("ma3_map3d", next ? "1" : "0"); } catch { /* private mode */ } return next; });
 
   useImperativeHandle(ref, () => ({
     getMap: () => mapRef.current,
@@ -85,7 +88,7 @@ const MapLibreView = forwardRef<MapLibreHandle, MapLibreViewProps>(function MapL
       container: containerRef.current,
       style: STYLE_URL,
       center: [center[1], center[0]],
-      zoom, pitch, bearing,
+      zoom, pitch: tilt ? 62 : pitch, bearing: tilt ? -18 : bearing,
       attributionControl: false,
       antialias: true,
     });
@@ -131,13 +134,16 @@ const MapLibreView = forwardRef<MapLibreHandle, MapLibreViewProps>(function MapL
   // Smooth recenter / pitch change
   useEffect(() => {
     if (mapRef.current && ready) {
-      mapRef.current.easeTo({ center: [center[1], center[0]], zoom, pitch, bearing, duration: 600, essential: true });
+      mapRef.current.easeTo({ center: [center[1], center[0]], zoom, pitch: tilt ? 62 : pitch, bearing: tilt ? -18 : bearing, duration: 600, essential: true });
     }
-  }, [center[0], center[1], zoom, pitch, bearing, ready]);
+  }, [center[0], center[1], zoom, pitch, bearing, ready, tilt]);
 
   return (
     <div style={{ position: "relative", width: "100%", height, borderRadius, overflow: "hidden" }}>
       <div ref={containerRef} style={{ width: "100%", height: "100%" }} />
+      <button type="button" aria-pressed={tilt} aria-label={tilt ? "Switch to flat map" : "Switch to 3D map"} onClick={toggleTilt}
+        style={{ position: "absolute", right: 10, top: 118, zIndex: 45, minWidth: 44, height: 36, padding: "0 10px", borderRadius: 12, fontWeight: 800, fontSize: ".66rem", letterSpacing: ".04em", cursor: "pointer",
+          border: `1px solid ${tilt ? "var(--stop)" : "rgba(255,255,255,.28)"}`, background: tilt ? "rgba(60,8,8,.82)" : "rgba(8,8,16,.7)", color: tilt ? "#ff6b6b" : "#fff", backdropFilter: "blur(8px)", boxShadow: tilt ? "0 0 12px rgba(239,68,68,.6)" : "0 4px 12px rgba(0,0,0,.4)" }}>{tilt ? "3D ✓" : "3D"}</button>
       {false && zoomButtons && <div style={{ position: "absolute", right: 12, top: 168, zIndex: 40, display: "grid", gap: 6 }}>
         {([["+", "Zoom in", 1], ["−", "Zoom out", -1]] as const).map(([symbol, label, step]) => (
           <button key={label} type="button" aria-label={label} onClick={() => mapRef.current?.easeTo({ zoom: mapRef.current.getZoom() + step, duration: 300 })}

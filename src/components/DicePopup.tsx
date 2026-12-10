@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import "@/styles/games.css";
 
 const PIPS: Record<number, [number, number][]> = {
   1: [[1, 1]], 2: [[0, 0], [2, 2]], 3: [[0, 0], [1, 1], [2, 2]], 4: [[0, 0], [2, 0], [0, 2], [2, 2]],
@@ -8,8 +9,8 @@ const PIPS: Record<number, [number, number][]> = {
 
 function Face({ value, size, color }: { value: number; size: number; color: string }) {
   const pip = size / 6.2;
-  return <div style={{ width: size, height: size, borderRadius: size * 0.2, background: "linear-gradient(145deg,#fff,#e5e7eb)", position: "relative", boxShadow: `0 10px 30px rgba(0,0,0,.55), 0 0 0 3px ${color}` }}>
-    {PIPS[value].map(([x, y], i) => <span key={i} style={{ position: "absolute", width: pip, height: pip, borderRadius: "50%", background: "#111827", left: size * 0.17 + x * size * 0.27 - 0 , top: size * 0.17 + y * size * 0.27 }} />)}
+  return <div style={{ width: size, height: size, borderRadius: size * 0.2, background: "linear-gradient(145deg,#ffffff,#cbd5e1)", position: "relative", boxShadow: `0 12px 30px rgba(0,0,0,.6), inset -4px -6px 10px rgba(0,0,0,.18), inset 3px 3px 6px rgba(255,255,255,.9), 0 0 0 3px ${color}, 0 0 22px ${color}88` }}>
+    {PIPS[value].map(([x, y], i) => <span key={i} style={{ position: "absolute", width: pip, height: pip, borderRadius: "50%", background: "radial-gradient(circle at 35% 30%, #4b5563, #030712)", boxShadow: "inset 0 1px 2px rgba(0,0,0,.7)", left: size * 0.17 + x * size * 0.27 - 0 , top: size * 0.17 + y * size * 0.27 }} />)}
   </div>;
 }
 
@@ -74,7 +75,7 @@ export default function DicePopup({ open, count = 1, label, color = "#f5b301", a
             </motion.div>
           ))}
         </div>
-        <motion.b animate={{ opacity: phase === "idle" && !auto ? [0.55, 1, 0.55] : 1 }} transition={{ duration: 1.3, repeat: Infinity }}
+        <motion.b className={phase === "idle" && !auto ? "dice-hint" : ""} animate={{ opacity: phase === "idle" && !auto ? [0.55, 1, 0.55] : 1 }} transition={{ duration: 1.3, repeat: Infinity }}
           style={{ fontSize: ".8rem", color: "#fff", textShadow: "0 2px 8px #000" }}>
           {phase === "result" ? (count === 2 ? `${faces[0]} + ${faces[1]} = ${faces[0] + faces[1]}` : `${faces[0]}`) : phase === "rolling" ? "Rolling…" : auto ? `${label ?? "Rolling"}…` : `${label ? `${label} · ` : ""}Tap the dice`}
         </motion.b>

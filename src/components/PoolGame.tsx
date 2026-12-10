@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import "@/styles/games.css";
 
 /** 8-ball pool. Drag back from the white ball like a catapult, let go to shoot. Play the computer or pass the phone. */
 const W = 300, H = 560, R = 9.5, POCKET = 19, RAIL = 14;
@@ -26,6 +27,7 @@ export default function PoolGame({ onStart, onFinish }: { onStart?: () => void; 
   const turn = useRef(0); // 0 = you / player 1, 1 = computer / player 2
   const groups = useRef<(Group | null)[]>([null, null]);
   const aim = useRef<{ x: number; y: number } | null>(null);
+  const powerRef = useRef<HTMLDivElement>(null);
   const shot = useRef<{ first: number | null; potted: number[]; player: number } | null>(null);
   const over = useRef(false);
   const cpuPending = useRef(false);
@@ -143,26 +145,63 @@ export default function PoolGame({ onStart, onFinish }: { onStart?: () => void; 
       if (canvas.width !== Math.round(cw * dpr)) { canvas.width = Math.round(cw * dpr); canvas.height = Math.round(H * scale * dpr); }
       ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
       ctx.clearRect(0, 0, W, H);
-      ctx.fillStyle = "#5b3a1e"; ctx.beginPath(); ctx.roundRect(0, 0, W, H, 18); ctx.fill();
-      ctx.fillStyle = "#0f6b3c"; ctx.beginPath(); ctx.roundRect(RAIL - 3, RAIL - 3, W - 2 * RAIL + 6, H - 2 * RAIL + 6, 8); ctx.fill();
-      ctx.strokeStyle = "rgba(255,255,255,.14)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(RAIL, H * 0.74 - 0); ctx.lineTo(W - RAIL, H * 0.74); ctx.stroke();
-      ctx.fillStyle = "#050505"; for (const [px, py] of POCKETS) { ctx.beginPath(); ctx.arc(px, py, POCKET * .85, 0, 7); ctx.fill(); }
+      // wooden rail with a soft highlight
+      const wood = ctx.createLinearGradient(0, 0, W, H); wood.addColorStop(0, "#7a4a22"); wood.addColorStop(.5, "#4e2c12"); wood.addColorStop(1, "#6b3f1c");
+      ctx.fillStyle = wood; ctx.beginPath(); ctx.roundRect(0, 0, W, H, 18); ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,.18)"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.roundRect(1, 1, W - 2, H - 2, 17); ctx.stroke();
+      // rail diamonds
+      ctx.fillStyle = "#e7c98a"; for (let i = 1; i < 8; i++) { const y = RAIL + (H - 2 * RAIL) * i / 8; if (i !== 4) { ctx.beginPath(); ctx.arc(5, y, 1.6, 0, 7); ctx.arc(W - 5, y, 1.6, 0, 7); ctx.fill(); } }
+      for (let i = 1; i < 4; i++) { const x = RAIL + (W - 2 * RAIL) * i / 4; ctx.beginPath(); ctx.arc(x, 5, 1.6, 0, 7); ctx.arc(x, H - 5, 1.6, 0, 7); ctx.fill(); }
+      // cloth
+      const cloth = ctx.createRadialGradient(W / 2, H * .45, 30, W / 2, H / 2, H * .62); cloth.addColorStop(0, "#14935a"); cloth.addColorStop(1, "#0a5a34");
+      ctx.fillStyle = cloth; ctx.beginPath(); ctx.roundRect(RAIL - 3, RAIL - 3, W - 2 * RAIL + 6, H - 2 * RAIL + 6, 8); ctx.fill();
+      ctx.strokeStyle = "rgba(0,0,0,.35)"; ctx.lineWidth = 2; ctx.stroke();
+      ctx.strokeStyle = "rgba(255,255,255,.16)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(RAIL, H * 0.74); ctx.lineTo(W - RAIL, H * 0.74); ctx.stroke();
+      ctx.fillStyle = "rgba(255,255,255,.2)"; ctx.beginPath(); ctx.arc(W / 2, H * 0.28, 1.8, 0, 7); ctx.fill();
+      for (const [px, py] of POCKETS) { const pg = ctx.createRadialGradient(px, py, 2, px, py, POCKET); pg.addColorStop(0, "#000"); pg.addColorStop(.75, "#0a0a0a"); pg.addColorStop(1, "#2b1a0c"); ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(px, py, POCKET * .9, 0, 7); ctx.fill(); }
+      const cueBall = balls.current[0];
+      // aim line, ghost ball and a preview of where the object ball will go
+      if (aim.current && !moving.current && !over.current && !cueBall.in) {
+        const dx = cueBall.x - aim.current.x, dy = cueBall.y - aim.current.y, len = Math.min(Math.hypot(dx, dy), 130);
+        if (len > 4) {
+          const ang = Math.atan2(dy, dx), ux = Math.cos(ang), uy = Math.sin(ang);
+          let hit: { t: number; ball: Ball } | null = null;
+          for (const bl of balls.current) {
+            if (bl.in || bl.n === 0) continue;
+            const ox = bl.x - cueBall.x, oy = bl.y - cueBall.y, proj = ox * ux + oy * uy;
+            if (proj <= 0) continue;
+            const perp = Math.abs(ox * uy - oy * ux);
+            if (perp < R * 2) { const t = proj - Math.sqrt(R * R * 4 - perp * perp); if (!hit || t < hit.t) hit = { t, ball: bl }; }
+          }
+          let wall = 400;
+          if (ux > 0) wall = Math.min(wall, (W - RAIL - R - cueBall.x) / ux); else if (ux < 0) wall = Math.min(wall, (RAIL + R - cueBall.x) / ux);
+          if (uy > 0) wall = Math.min(wall, (H - RAIL - R - cueBall.y) / uy); else if (uy < 0) wall = Math.min(wall, (RAIL + R - cueBall.y) / uy);
+          const reach = hit ? Math.min(hit.t, wall) : wall;
+          ctx.setLineDash([5, 5]); ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(cueBall.x, cueBall.y); ctx.lineTo(cueBall.x + ux * reach, cueBall.y + uy * reach); ctx.stroke(); ctx.setLineDash([]);
+          if (hit && hit.t <= wall) {
+            const gx = cueBall.x + ux * hit.t, gy = cueBall.y + uy * hit.t;
+            ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(gx, gy, R, 0, 7); ctx.stroke();
+            const tx = hit.ball.x - gx, ty = hit.ball.y - gy, tl = Math.hypot(tx, ty) || 1;
+            ctx.strokeStyle = "rgba(250,204,21,.9)"; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(hit.ball.x, hit.ball.y); ctx.lineTo(hit.ball.x + tx / tl * 46, hit.ball.y + ty / tl * 46); ctx.stroke();
+          }
+          // the cue stick, pulled back by the power
+          ctx.lineCap = "round"; ctx.strokeStyle = "#1f1308"; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(cueBall.x - ux * (R + 5 + len * .7), cueBall.y - uy * (R + 5 + len * .7)); ctx.lineTo(cueBall.x - ux * (R + 5 + len * .7 + 90), cueBall.y - uy * (R + 5 + len * .7 + 90)); ctx.stroke();
+          ctx.strokeStyle = "#e7c98a"; ctx.lineWidth = 3.2; ctx.beginPath(); ctx.moveTo(cueBall.x - ux * (R + 5 + len * .7), cueBall.y - uy * (R + 5 + len * .7)); ctx.lineTo(cueBall.x - ux * (R + 5 + len * .7 + 70), cueBall.y - uy * (R + 5 + len * .7 + 70)); ctx.stroke();
+          ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cueBall.x - ux * (R + 5 + len * .7), cueBall.y - uy * (R + 5 + len * .7)); ctx.lineTo(cueBall.x - ux * (R + 5 + len * .7 + 5), cueBall.y - uy * (R + 5 + len * .7 + 5)); ctx.stroke(); ctx.lineCap = "butt";
+        }
+      }
+      // balls, shaded like spheres
       for (const b of balls.current) {
         if (b.in) continue;
         const stripe = b.n > 8;
+        ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.beginPath(); ctx.ellipse(b.x + 2, b.y + 3, R, R * .8, 0, 0, 7); ctx.fill();
         ctx.fillStyle = stripe ? "#f5f5f4" : COLOURS[b.n]; ctx.beginPath(); ctx.arc(b.x, b.y, R, 0, 7); ctx.fill();
         if (stripe) { ctx.save(); ctx.beginPath(); ctx.arc(b.x, b.y, R, 0, 7); ctx.clip(); ctx.fillStyle = COLOURS[b.n]; ctx.fillRect(b.x - R, b.y - R * .55, R * 2, R * 1.1); ctx.restore(); }
         if (b.n > 0) { ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(b.x, b.y, R * .42, 0, 7); ctx.fill(); ctx.fillStyle = "#000"; ctx.font = "bold 6.5px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(String(b.n), b.x, b.y + .3); }
-        ctx.strokeStyle = "rgba(0,0,0,.35)"; ctx.lineWidth = .8; ctx.beginPath(); ctx.arc(b.x, b.y, R, 0, 7); ctx.stroke();
+        const sh = ctx.createRadialGradient(b.x - R * .35, b.y - R * .4, 1, b.x, b.y, R); sh.addColorStop(0, "rgba(255,255,255,.65)"); sh.addColorStop(.35, "rgba(255,255,255,0)"); sh.addColorStop(1, "rgba(0,0,0,.4)");
+        ctx.fillStyle = sh; ctx.beginPath(); ctx.arc(b.x, b.y, R, 0, 7); ctx.fill();
       }
-      if (aim.current && !moving.current && !over.current) {
-        const cue = balls.current[0], dx = cue.x - aim.current.x, dy = cue.y - aim.current.y, len = Math.min(Math.hypot(dx, dy), 130);
-        if (len > 4) {
-          const ang = Math.atan2(dy, dx);
-          ctx.setLineDash([5, 5]); ctx.strokeStyle = "rgba(255,255,255,.75)"; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(cue.x, cue.y); ctx.lineTo(cue.x + Math.cos(ang) * 170, cue.y + Math.sin(ang) * 170); ctx.stroke(); ctx.setLineDash([]);
-          ctx.strokeStyle = "#f5b301"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cue.x - Math.cos(ang) * (R + 4), cue.y - Math.sin(ang) * (R + 4)); ctx.lineTo(cue.x - Math.cos(ang) * (R + 4 + len * .7), cue.y - Math.sin(ang) * (R + 4 + len * .7)); ctx.stroke();
-        }
-      }
+      if (powerRef.current) { const a2 = aim.current; const l = a2 ? Math.min(Math.hypot(cueBall.x - a2.x, cueBall.y - a2.y), 130) / 130 : 0; (powerRef.current.firstChild as HTMLElement).style.width = `${Math.round(l * 100)}%`; }
     };
     const computerShot = () => {
       if (over.current) return;
@@ -216,12 +255,16 @@ export default function PoolGame({ onStart, onFinish }: { onStart?: () => void; 
   </div>;
 
   const n = names();
-  const tray = (p: number) => <span style={{ fontSize: ".62rem", color: turn.current === p ? "var(--go)" : "var(--muted2)", fontWeight: turn.current === p ? 800 : 500 }}>{n[p]}: {groups.current[p] ? `${groups.current[p]}s, ${remaining(groups.current[p])} left` : "open"}</span>;
+  const tray = (p: number) => <span style={{ fontSize: ".62rem", color: turn.current === p ? "var(--go)" : "var(--muted2)", fontWeight: turn.current === p ? 800 : 500, display: "grid", gap: 3 }}>
+    <span>{turn.current === p && !over.current ? "▶ " : ""}{n[p]}: {groups.current[p] ? `${groups.current[p]}s, ${remaining(groups.current[p])} left` : "open"}</span>
+    <span className="pl-tray">{groups.current[p] ? balls.current.filter(b => b.in && groupOf(b.n) === groups.current[p]).map(b => <i key={b.n} style={{ background: COLOURS[b.n] }} />) : null}</span>
+  </span>;
   return <div style={{ display: "grid", gap: 8, justifyItems: "center", width: "100%" }}>
     <div style={{ display: "flex", justifyContent: "space-between", width: "min(100%, calc((100dvh - 230px) * 0.536))" }}>{tray(0)}{tray(1)}</div>
     <p aria-live="polite" style={{ margin: 0, fontSize: ".64rem", color: "#cffafe", textAlign: "center", minHeight: 30 }}>{status}</p>
     <canvas ref={canvasRef} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
-      style={{ width: "min(100%, calc((100dvh - 230px) * 0.536))", aspectRatio: `${W}/${H}`, touchAction: "none", borderRadius: 18, boxShadow: "0 10px 30px rgba(0,0,0,.5)" }} />
+      style={{ width: "min(100%, calc((100dvh - 230px) * 0.536))", aspectRatio: `${W}/${H}`, touchAction: "none", borderRadius: 18, boxShadow: "0 14px 36px rgba(0,0,0,.6)" }} />
+    <div className="pl-power" ref={powerRef} aria-label="Shot power"><i /></div>
     <div style={{ display: "flex", gap: 8 }}>
       <button className="btn btn-ghost" style={{ padding: "7px 14px" }} onClick={() => start(mode as "cpu" | "pass")}>New game</button>
       <button className="btn btn-ghost" style={{ padding: "7px 14px" }} onClick={() => setMode("menu")}>Change mode</button>
