@@ -142,8 +142,8 @@ const MapLibreView = forwardRef<MapLibreHandle, MapLibreViewProps>(function MapL
     <div style={{ position: "relative", width: "100%", height, borderRadius, overflow: "hidden" }}>
       <div ref={containerRef} style={{ width: "100%", height: "100%" }} />
       <button type="button" aria-pressed={tilt} aria-label={tilt ? "Switch to flat map" : "Switch to 3D map"} onClick={toggleTilt}
-        style={{ position: "absolute", right: 10, top: 118, zIndex: 45, minWidth: 44, height: 36, padding: "0 10px", borderRadius: 12, fontWeight: 800, fontSize: ".66rem", letterSpacing: ".04em", cursor: "pointer",
-          border: `1px solid ${tilt ? "var(--stop)" : "rgba(255,255,255,.28)"}`, background: tilt ? "rgba(60,8,8,.82)" : "rgba(8,8,16,.7)", color: tilt ? "#ff6b6b" : "#fff", backdropFilter: "blur(8px)", boxShadow: tilt ? "0 0 12px rgba(239,68,68,.6)" : "0 4px 12px rgba(0,0,0,.4)" }}>{tilt ? "3D ✓" : "3D"}</button>
+        style={{ position: "absolute", right: 14, top: 122, zIndex: 45, padding: "4px 6px", background: "transparent", border: 0, fontWeight: 900, fontSize: ".7rem", letterSpacing: ".06em", cursor: "pointer",
+          color: tilt ? "#ff5a5a" : "#fff", textShadow: tilt ? "0 0 8px rgba(239,68,68,.95), 0 1px 3px #000" : "0 1px 4px #000, 0 0 6px rgba(0,0,0,.8)" }}>3D</button>
       {false && zoomButtons && <div style={{ position: "absolute", right: 12, top: 168, zIndex: 40, display: "grid", gap: 6 }}>
         {([["+", "Zoom in", 1], ["−", "Zoom out", -1]] as const).map(([symbol, label, step]) => (
           <button key={label} type="button" aria-label={label} onClick={() => mapRef.current?.easeTo({ zoom: mapRef.current.getZoom() + step, duration: 300 })}

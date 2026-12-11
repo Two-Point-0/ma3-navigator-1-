@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import SearchPicker from "@/components/SearchPicker";
 import { ClipboardCheck } from "lucide-react";
 import { Bus, Copy, MapPin, Power, ShieldCheck, Wifi, WifiOff } from "lucide-react";
 import { Link } from "wouter";
@@ -144,9 +145,7 @@ export default function DriverLiveAvailability({ routeId, onRouteChange, seats, 
             ? <p style={{ margin: 0, color: "var(--ready)", fontSize: ".7rem", lineHeight: 1.5 }}>No Ma3 routes have been approved for this driver account yet.</p>
             : <>
               <label htmlFor="live-driver-route">Approved route · riders see this vehicle on this route</label>
-              <select id="live-driver-route" className="finput" value={routeId} onChange={event => onRouteChange(event.target.value)} disabled={online}>
-                {approvedRoutes.map(route => <option key={route.id} value={route.id}>{route.sn} · {route.ln}</option>)}
-              </select>
+              <SearchPicker label="" title="Approved route" placeholder="Search your route…" items={approvedRoutes.map(route => ({ id: route.id, label: `${route.sn} · ${route.ln}` }))} value={routeId} onPick={id => { if (!online) onRouteChange(id); }} />
               <label htmlFor="live-driver-seats" style={{ marginTop: 10 }}>Seats currently available</label>
               <input id="live-driver-seats" className="finput" type="number" min={0} max={100} value={seats} onChange={event => onSeatsChange(Math.max(0, Math.min(100, Number(event.target.value))))} disabled={online} />
               <label style={{ display: "flex", alignItems: "flex-start", gap: 8, marginTop: 12, textTransform: "none", letterSpacing: 0, color: "var(--muted2)", fontSize: ".67rem", lineHeight: 1.45 }}>

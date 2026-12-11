@@ -75,9 +75,12 @@ function headingName(routeId: string, dir: "forward" | "reverse"): string {
   return STOPS[id]?.[0] ?? "the end of the route";
 }
 
-interface Props { map: maplibregl.Map | null; legs: DemoLeg[]; onStatus?: (message: string) => void }
+export interface ParcelVehicle { id: string; plate: string; routeId: string; heading: string }
+interface Props { map: maplibregl.Map | null; legs: DemoLeg[]; onStatus?: (message: string) => void; parcelMode?: boolean; onPickParcel?: (vehicle: ParcelVehicle) => void }
 
-export default function DemoVehicleLayer({ map, legs, onStatus }: Props) {
+export default function DemoVehicleLayer({ map, legs, onStatus, parcelMode = false, onPickParcel }: Props) {
+  const parcelModeRef = useRef(parcelMode); parcelModeRef.current = parcelMode;
+  const pickRef = useRef(onPickParcel); pickRef.current = onPickParcel;
   const { user } = useAuthContext();
   const signedIn = Boolean(user && !user.is_anonymous);
   const [rows, setRows] = useState<Row[]>([]);
@@ -176,6 +179,15 @@ export default function DemoVehicleLayer({ map, legs, onStatus }: Props) {
       <div>Route ${route?.sn ?? ""} → heading to <b>${headingName(v.route_id, v.direction)}</b></div>
       <div>${left} of ${v.seats_total} seats free</div>
       <div style="color:#cbd5e1;margin:3px 0 6px">Board at: ${board}</div>`;
+    if (parcelModeRef.current) {
+      const send = document.createElement("button");
+      send.textContent = "Send my parcel with this matatu";
+      send.style.cssText = "width:100%;padding:9px;border:0;border-radius:9px;background:#16a34a;color:#fff;font:800 12px system-ui;cursor:pointer";
+      send.onclick = () => { pickRef.current?.({ id: v.id, plate: v.plate, routeId: v.route_id, heading: headingName(v.route_id, v.direction) }); popup.current?.remove(); toast.success(`${v.plate} chosen to carry your parcel.`); };
+      box.appendChild(send);
+      popup.current = new maplibregl.Popup({ offset: 16, closeButton: true, maxWidth: "260px" }).setLngLat(lngLat).setDOMContent(box).addTo(map);
+      return;
+    }
     const btn = document.createElement("button");
     btn.textContent = left > 0 ? "Book 1 seat (practice)" : "Full";
     btn.disabled = left <= 0;

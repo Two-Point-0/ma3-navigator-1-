@@ -13,7 +13,7 @@ import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 export type SheetSnap = "peek" | "half" | "full";
 const ORDER: SheetSnap[] = ["peek", "half", "full"];
 // peek = minimised (map + route visible) · half = middle · full = the big centred pop-up for typing
-const RATIO: Record<SheetSnap, number> = { peek: 0.27, half: 0.56, full: 1 };
+const RATIO: Record<SheetSnap, number> = { peek: 0.27, half: 0.5, full: 0.8 };
 
 function cssPx(name: string, fallback: number) {
   const value = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));

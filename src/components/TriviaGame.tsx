@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { LoaderCircle, Trophy } from "lucide-react";
 import { KENYA_TRIVIA } from "@/data/kenyaTrivia";
 import { supabase } from "@/lib/supabase";
+import SearchPicker from "@/components/SearchPicker";
 import "@/styles/games.css";
 
-const QUESTION_SECONDS = 15;
+const QUESTION_SECONDS = 25; // short on purpose: too little time to look the answer up
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 
 /** Open Trivia Database categories (free, no key needed). */
@@ -90,7 +91,7 @@ export default function TriviaGame({ onFinish, onStart }: { onFinish?: (score: n
   useEffect(() => { finished.current = false; if (questions.length > 0) onStart?.(); }, [questions]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (questions.length > 0 && index >= questions.length && !finished.current) { finished.current = true; onFinish?.(score, questions.length); } }, [index, questions.length, score]); // eslint-disable-line react-hooks/exhaustive-deps
   const current = questions[index];
-  // a 15 second clock for every question; running out counts as a wrong answer
+  // a 25 second clock for every question; running out counts as a wrong answer
   useEffect(() => { setTimeLeft(QUESTION_SECONDS); }, [index, questions]);
   useEffect(() => {
     if (!current || answer) return;
@@ -106,12 +107,13 @@ export default function TriviaGame({ onFinish, onStart }: { onFinish?: (score: n
     if (option === current.correct) { setScore(value => value + 1); setStreak(value => { const next = value + 1; setBestStreak(b => Math.max(b, next)); return next; }); } else setStreak(0);
   };
   return <>
-    <div style={{ display: "flex", gap: 6, marginBottom: 6 }}><button className={`pill ${topic === "kenya" ? "on" : ""}`} onClick={() => setTopic("kenya")}>Kenya</button><button className={`pill ${topic === "world" ? "on" : ""}`} onClick={() => setTopic("world")}>World</button></div>
-    <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 6, marginBottom: 4 }}>
-      {topic === "kenya" ? kenyaCats.map(name => <button key={name} className={`pill ${kenyaCat === name ? "on" : ""}`} style={{ flexShrink: 0 }} onClick={() => setKenyaCat(name)}>{name}</button>)
-        : WORLD_CATEGORIES.map(([id, name]) => <button key={id} className={`pill ${worldCat === id ? "on" : ""}`} style={{ flexShrink: 0 }} onClick={() => setWorldCat(id)}>{name}</button>)}
+    <div style={{ display: "grid", gap: 8, marginBottom: 10 }}>
+      <SearchPicker label="Topic" title="Choose a topic" placeholder="Kenya or World" items={[{ id: "kenya", label: "Kenya", sub: "local questions" }, { id: "world", label: "World", sub: "Open Trivia Database" }]} value={topic} onPick={id => setTopic(id as "kenya" | "world")} />
+      {topic === "kenya"
+        ? <SearchPicker label="Classification" title="Kenya categories" placeholder="Search a category…" items={kenyaCats.map(name => ({ id: name, label: name }))} value={kenyaCat} onPick={setKenyaCat} />
+        : <SearchPicker label="Classification" title="World categories" placeholder="Search a category…" items={WORLD_CATEGORIES.map(([id, name]) => ({ id: String(id), label: name }))} value={String(worldCat)} onPick={id => setWorldCat(Number(id))} />}
+      <SearchPicker label="Level" title="Difficulty" placeholder="Any level" items={[["", "Any level"], ["easy", "Easy"], ["medium", "Medium"], ["hard", "Hard"]].map(([id, name]) => ({ id: id || "any", label: name }))} value={difficulty || "any"} onPick={id => setDifficulty(id === "any" ? "" : id)} />
     </div>
-    <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>{[["", "Any level"], ["easy", "Easy"], ["medium", "Medium"], ["hard", "Hard"]].map(([id, name]) => <button key={id} className={`pill ${difficulty === id ? "on" : ""}`} onClick={() => setDifficulty(id)}>{name}</button>)}</div>
     {loading && <p style={{ padding: 14, textAlign: "center", color: "var(--muted2)", fontSize: ".66rem" }}><LoaderCircle size={14} /> Loading a five-question round…</p>}
     {message && <div className="ios-glass" style={{ padding: 11, fontSize: ".65rem", color: "var(--muted2)" }}>{message}<button className="btn btn-ghost" style={{ display: "flex", marginTop: 8 }} onClick={() => setRound(value => value + 1)}>Try again</button></div>}
     {current && <div className="tv-card">

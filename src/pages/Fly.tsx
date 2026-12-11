@@ -266,7 +266,7 @@ export default function FlyPage() {
 
 
 
-  return <div style={{ position: "relative", height: "calc(100dvh - var(--top-h) - var(--nav-h))", marginTop: "-12px", overflow: "hidden" }}>
+  return <div style={{ position: "relative", height: "calc(100dvh - var(--top-h))", marginTop: "-12px", overflow: "hidden" }}>
     <MapLibreView ref={mapRef} center={NAIROBI} zoom={5} height="100%" borderRadius={0} onLoad={setMap} />
     <div style={{ position: "absolute", top: 8, left: 10, right: 10, zIndex: 20, maxWidth: 640, margin: "0 auto" }}>
       <div style={{ marginTop: 7 }}><PageTabs title="Fly" TitleIcon={Plane} label="Travel sections" active={sheetOpen ? tab : ""} tabs={TABS} onChange={value => { setTab(value as FlyTab); sheet.setSnap("full"); setSelectedFlight(null); setSheetOpen(true); }} /></div>
@@ -296,15 +296,11 @@ export default function FlyPage() {
           {(sgrError || !sgrRoutes.length) && <div className="ios-glass" style={{ padding: 10, margin: "2px 0 9px", display: "flex", gap: 7, fontSize: ".61rem", lineHeight: 1.45, color: "var(--muted2)" }}><Database size={13} style={{ color: "var(--ready)", flexShrink: 0 }} /><span>{sgrError ? "SGR information is not available right now." : "SGR information is not available yet."}</span></div>}
           {sgrLoading && <p style={{ color: "var(--muted2)", fontSize: ".64rem" }}><LoaderCircle size={14} /> Loading rail data…</p>}
           {sgrRoute ? <>
-            <label>Rail service<select className="finput" value={sgrRoute.id} onChange={event => setSelectedSgrId(event.target.value)}>{sgrRoutes.map(route => <option key={route.id} value={route.id}>{route.name}</option>)}</select></label>
+            <SearchPicker label="Rail service" title="Rail service" placeholder="Search a rail service…" items={sgrRoutes.map(route => ({ id: route.id, label: route.name }))} value={sgrRoute.id} onPick={setSelectedSgrId} />
             <p style={{ color: "var(--muted2)", fontSize: ".58rem", marginTop: 5 }}>{sgrRoute.operator}{sgrRoute.source_updated_at ? ` · updated ${new Date(sgrRoute.source_updated_at).toLocaleDateString()}` : ""}{sgrRoute.source_url ? <> · <a href={sgrRoute.source_url} target="_blank" rel="noopener noreferrer" style={{ color: "var(--ready)" }}>source</a></> : ""}</p>
-            <div style={{ margin: "9px 0" }}>
-              <SearchPicker label="Search stations" title="SGR stations" placeholder="Search a station…" items={allRouteStations.map(st => ({ id: st.id, label: st.name }))} value={focusStationId} onPick={id => { setFocusStationId(id); const st = allRouteStations.find(x => x.id === id); if (st) mapRef.current?.flyTo(st.longitude, st.latitude, 10); }} />
-              {focusStationId && <div style={{ display: "flex", gap: 6, marginTop: 6 }}><button className="btn btn-ghost" style={{ flex: 1, justifyContent: "center", fontSize: ".6rem" }} onClick={() => setSgrOriginId(focusStationId)}>Board here</button><button className="btn btn-ghost" style={{ flex: 1, justifyContent: "center", fontSize: ".6rem" }} onClick={() => setSgrDestinationId(focusStationId)}>Alight here</button></div>}
-            </div>
             <div className="card" style={{ padding: 10, display: "grid", gap: 8 }}><p className="sec-label">Choose your SGR journey</p>
-              <SearchPicker label="Board at" title="Board at" placeholder="Search boarding station…" items={allRouteStations.map(st => ({ id: st.id, label: st.name }))} value={selectedSgrOrigin?.id} onPick={setSgrOriginId} />
-              <SearchPicker label="Alight at" title="Alight at" placeholder="Search arrival station…" items={allRouteStations.map(st => ({ id: st.id, label: st.name }))} value={selectedSgrDestination?.id} onPick={setSgrDestinationId} />
+              <SearchPicker label="Board at" title="Board at" placeholder="Search boarding station…" items={allRouteStations.map(st => ({ id: st.id, label: st.name }))} value={selectedSgrOrigin?.id} onPick={id => { setSgrOriginId(id); const st = allRouteStations.find(x => x.id === id); if (st) mapRef.current?.flyTo(st.longitude, st.latitude, 9); }} />
+              <SearchPicker label="Alight at" title="Alight at" placeholder="Search arrival station…" items={allRouteStations.map(st => ({ id: st.id, label: st.name }))} value={selectedSgrDestination?.id} onPick={id => { setSgrDestinationId(id); const st = allRouteStations.find(x => x.id === id); if (st) mapRef.current?.flyTo(st.longitude, st.latitude, 9); }} />
               <p style={{ fontSize: ".57rem", color: "var(--muted2)" }}>The map highlights the sourced track between these stations only.</p></div>
             <div className="card" style={{ padding: 10, marginTop: 8, display: "grid", gap: 8 }}>
               <p className="sec-label">Book your seat</p>

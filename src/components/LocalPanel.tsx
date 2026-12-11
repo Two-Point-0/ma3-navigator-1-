@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import SearchPicker from "@/components/SearchPicker";
 import { hideSheets, showSheets } from "@/lib/useSheet";
 import { Link, useLocation } from "wouter";
 import maplibregl from "maplibre-gl";
@@ -261,7 +262,7 @@ function LocalPanelInner({ map, userLocation, requestLocation, fixedCategory, se
     {!signedIn ? <div className="card" style={{ padding: 13 }}><p style={{ fontSize: ".7rem", margin: "0 0 8px" }}>Sign in to register a business.</p><Link href="/login" className="btn btn-go" style={{ padding: "9px 16px", textDecoration: "none" }}>Sign in</Link></div> : <>
       <p className="sec-label">About your business</p>
       <input className="finput" placeholder={fixedCategory === "tours" ? "Tour business or experience name" : "Business name"} value={form.name} maxLength={80} onChange={event => set("name", event.target.value)} />
-      {fixedCategory ? <p className="chip" style={{ marginTop: 7, display: "inline-flex" }}>Category · Tour experiences</p> : <select className="finput" style={{ marginTop: 7 }} value={form.category} onChange={event => set("category", event.target.value)}>{LOCAL_CATEGORIES.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select>}
+      {fixedCategory ? <p className="chip" style={{ marginTop: 7, display: "inline-flex" }}>Category · Tour experiences</p> : <div style={{ marginTop: 7 }}><SearchPicker label="Category" title="Category" placeholder="Search a category…" items={LOCAL_CATEGORIES.map(item => ({ id: item.id, label: item.label }))} value={form.category} onPick={id => set("category", id)} /></div>}
       <textarea className="finput" style={{ marginTop: 7, minHeight: 78 }} placeholder={fixedCategory === "tours" ? "Describe the experience, itinerary, what is included and guest requirements…" : "Describe your business, hours, prices and services…"} value={form.description} maxLength={1200} onChange={event => set("description", event.target.value)} />
       <input className="finput" style={{ marginTop: 7 }} placeholder="Services or items, separated by commas (tomatoes, onions, sukuma)" value={form.services} onChange={event => set("services", event.target.value)} />
       <p className="sec-label" style={{ marginTop: 12 }}>How customers reach you</p>

@@ -13,7 +13,7 @@ import MapLibreView, { MapLibreHandle } from "@/components/MapLibreView";
 import PageTabs from "@/components/PageTabs";
 import LiveDriverMapLayer from "@/components/LiveDriverMapLayer";
 import { useAuthContext } from "@/context/AuthContext";
-import DemoVehicleLayer, { type DemoLeg } from "@/components/DemoVehicleLayer";
+import DemoVehicleLayer, { type DemoLeg, type ParcelVehicle } from "@/components/DemoVehicleLayer";
 import ParcelPanel from "@/components/ParcelPanel";
 import { hideSheets, showSheets, useSheet } from "@/lib/useSheet";
 import { fetchWalkPath } from "@/lib/walkRoute";
@@ -144,6 +144,7 @@ export default function Ma3Page() {
   const lastFrame = useRef<[number, number][] | null>(null);
   const coveredPx = useRef(0);
   const [is3D, setIs3D]             = useState(false);
+  const [parcelVehicle, setParcelVehicle] = useState<ParcelVehicle | null>(null);
   const [mapCenter, setMapCenter]   = useState<[number, number]>(NAIROBI);
   const [exploreDestination, setExploreDestination] = useState<{ name: string; lat: number; lon: number; stop: StopMatch; distanceKm: number } | null>(null);
   const [mapReady, setMapReady] = useState(false);
@@ -710,10 +711,10 @@ export default function Ma3Page() {
   }, [panel, journeyOpts, selRoute, parcelLeg]);
 
   return (
-    <div style={{ position: "relative", height: "calc(100dvh - var(--top-h) - var(--nav-h))", marginTop: "-12px" }}>
+    <div style={{ position: "relative", height: "calc(100dvh - var(--top-h))", marginTop: "-12px" }}>
       <MapLibreView ref={mapRef} center={mapCenter} zoom={12} pitch={pitch} bearing={bearing}
         height="100%" borderRadius={0} onLoad={handleMapLoad} onClick={handleMapTap} />
-      <DemoVehicleLayer map={mapReady ? mapInst.current : null} legs={demoLegs} />
+      <DemoVehicleLayer map={mapReady ? mapInst.current : null} legs={demoLegs} parcelMode={panel === "parcel"} onPickParcel={setParcelVehicle} />
       <LiveDriverMapLayer map={mapReady ? mapInst.current : null} routeId={selRoute?.id ?? null}
         enabled={liveDriversEnabled} phoneVerified={Boolean(user?.phone_confirmed_at)} onStatus={setLiveDriversStatus} />
 
@@ -1076,6 +1077,7 @@ export default function Ma3Page() {
             <div className="bpanel-scroll" style={{ padding: "0 14px 24px" }}>
               <ParcelPanel routes={ROUTES} routeStops={ROUTE_STOPS} stops={STOPS_RAW}
                 onRoutePicked={id => setSelRoute(id ? ROUTES.find(r => r.id === id) ?? null : null)}
+                vehicle={parcelVehicle} onClearVehicle={() => setParcelVehicle(null)}
                 onLegChosen={leg => setParcelLeg(leg ? { routeId: leg.routeId, fromId: leg.fromId, toId: leg.toId, fromName: STOPS_RAW[leg.fromId]?.[0] } : null)} />
             </div>
           </motion.div>

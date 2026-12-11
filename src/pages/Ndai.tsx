@@ -274,7 +274,7 @@ export default function NdaiPage() {
   };
 
   return (
-    <div style={{ position: "relative", height: "calc(100dvh - var(--top-h) - var(--nav-h))", marginTop: "-12px" }}>
+    <div style={{ position: "relative", height: "calc(100dvh - var(--top-h))", marginTop: "-12px" }}>
       <MapLibreView ref={mapRef} center={NAIROBI} zoom={13} height="100%" borderRadius={0}
         onLoad={m => { mapInst.current = m; setMapReady(m); }} />
 

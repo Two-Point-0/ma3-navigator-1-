@@ -84,3 +84,44 @@
 .ty-over h3 { margin: 0; color: #fde68a; }
 .ty-over p { margin: 0; font-size: .7rem; color: #e2e8f0; }
 .ty-rules { margin: 8px 0 0; max-width: 560px; font-size: .55rem; line-height: 1.5; color: #94a3b8; text-align: center; }
+
+/* ── Square Monopoly-style board ── */
+.ty-stage { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.ty-root.wide { margin: 0; width: 100%; }
+.ty-root.wide .ty-stage { flex-direction: row; align-items: flex-start; justify-content: center; }
+.ty-board { width: min(100%, 560px); gap: 1px; padding: 3px; background: #0d3b2e; border: 3px solid #0a2a21; border-radius: 6px; }
+.ty-root.wide .ty-board { width: min(calc(100dvh - 70px), 52vw); flex: 0 0 auto; }
+.ty-side { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 560px; }
+.ty-root.wide .ty-side { flex: 1 1 0; min-width: 0; max-width: none; }
+.ty-centre { background: #cfe8d3; border: 1px solid #0a2a21; border-radius: 4px; padding: 6px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; color: #12261c; overflow: hidden; }
+.ty-centre .ty-title { color: #b91c1c; font-size: calc(var(--cw) * .36); letter-spacing: .1em; text-shadow: none; transform: rotate(-8deg); border: 2px solid #b91c1c; padding: 4px 8px; border-radius: 4px; background: #fff7; }
+.ty-centre .ty-die { width: calc(var(--cw) * 1.5); height: calc(var(--cw) * 1.5); font-size: calc(var(--cw) * 1.2); }
+.ty-centre .ty-msg { color: #f8fafc; background: #12261cd0; font-size: calc(var(--cw) * .3); min-height: 0; padding: 4px 6px; width: 100%; }
+.ty-centre .ty-card { font-size: calc(var(--cw) * .3); width: 100%; color: #12261c; background: #fffbe6; border-color: #b45309; }
+.ty-centre .ty-card b { color: #b45309; font-size: calc(var(--cw) * .26); }
+/* tiles: the colour band always faces the middle of the board, like the real thing */
+.ty-cell { border-radius: 2px; border: 1px solid #0a2a21; background: #f4efdd; }
+.ty-cell[data-side="top"] { flex-direction: column-reverse; }
+.ty-cell[data-side="top"] .band { border-bottom: 0; border-top: 1.5px solid rgba(0,0,0,.45); }
+.ty-cell[data-side="left"], .ty-cell[data-side="right"] { flex-direction: row-reverse; align-items: stretch; }
+.ty-cell[data-side="right"] { flex-direction: row; }
+.ty-cell[data-side="left"] .band, .ty-cell[data-side="right"] .band { flex: 0 0 28%; border-bottom: 0; flex-direction: column; }
+.ty-cell[data-side="left"] .band { border-left: 1.5px solid rgba(0,0,0,.45); }
+.ty-cell[data-side="right"] .band { border-right: 1.5px solid rgba(0,0,0,.45); }
+.ty-cell[data-side="left"] .nm, .ty-cell[data-side="right"] .nm { flex: 1 1 auto; font-size: calc(var(--cw) * .27); }
+.ty-cell[data-side="left"] .pr, .ty-cell[data-side="right"] .pr { align-self: center; padding: 0 2px; }
+/* top and bottom tiles are tall and narrow, so their name is turned to run along the tile */
+.ty-cell[data-side="bottom"] .nm, .ty-cell[data-side="top"] .nm { writing-mode: vertical-rl; transform: rotate(180deg); font-size: calc(var(--cw) * .27); padding: 1px 0; letter-spacing: 0; }
+.ty-cell[data-side="top"] .nm { transform: none; }
+.ty-cell[data-side="bottom"] .pr, .ty-cell[data-side="top"] .pr { font-size: calc(var(--cw) * .24); }
+.ty-cell .pr { font-size: calc(var(--cw) * .24); }
+.ty-cell .ic { font-size: calc(var(--cw) * .6); }
+.ty-cell[data-side="corner"] { background: #e9e2c8; border-width: 2px; }
+.ty-cell[data-side="corner"] .nm { font-size: calc(var(--cw) * .32); writing-mode: horizontal-tb; transform: none; }
+.ty-cell[data-side="corner"] .ic { font-size: calc(var(--cw) * .95); }
+.ty-cell .tk { font-size: calc(var(--cw) * .42); }
+.ty-cell[data-side="left"] .nm, .ty-cell[data-side="right"] .nm { font-size: calc(var(--cw) * .2); overflow-wrap: anywhere; word-break: normal; padding: 0 1px; }
+.ty-cell[data-side="left"] .pr, .ty-cell[data-side="right"] .pr { font-size: calc(var(--cw) * .2); }
+.ty-cell[data-side="left"] .ic, .ty-cell[data-side="right"] .ic { font-size: calc(var(--cw) * .4); }
+.ty-cell[data-side="left"] .nm, .ty-cell[data-side="right"] .nm { overflow-wrap: normal; font-size: calc(var(--cw) * .17); letter-spacing: -.02em; }
+.ty-root.wide .ty-cell[data-side="left"] .nm, .ty-root.wide .ty-cell[data-side="right"] .nm { font-size: calc(var(--cw) * .2); }

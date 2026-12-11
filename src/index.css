@@ -661,3 +661,12 @@ html, body, #root, .bottom-nav, .bn, .page-tabs, .page-tabs *, .top-bar, header,
 .bottom-nav-solid { background: #000 !important; }
 .bottom-nav-solid .bn-ic { background: transparent !important; border: 0 !important; box-shadow: none !important; animation: none !important; }
 .bottom-nav-solid .bn.on .bn-ic svg { color: #ff4d4d; filter: drop-shadow(0 0 6px rgba(239,68,68,.8)); }
+
+/* ── Map pages: no bar at all, icons float straight on the map; Home always carries its name ── */
+.bottom-nav:not(.bottom-nav-solid) { background: transparent !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; border-top: 0 !important; box-shadow: none !important; pointer-events: none; }
+.bottom-nav:not(.bottom-nav-solid) .bn { pointer-events: auto; }
+.bottom-nav:not(.bottom-nav-solid) .bn-ic svg { filter: drop-shadow(0 1px 3px rgba(0,0,0,.95)) drop-shadow(0 0 6px rgba(0,0,0,.7)); }
+.bottom-nav:not(.bottom-nav-solid) .bn.on .bn-ic svg { filter: drop-shadow(0 0 6px rgba(239,68,68,.95)) drop-shadow(0 0 14px rgba(239,68,68,.75)); }
+.bottom-nav:not(.bottom-nav-solid) .bn-home .bn-lbl { display: block; font-size: .5rem; font-weight: 800; color: #fff; text-shadow: 0 1px 4px #000, 0 0 8px rgba(0,0,0,.9); }
+.bottom-nav:not(.bottom-nav-solid) .bn-home.on .bn-lbl { color: #ff6b6b; }
+.bottom-nav-solid .bn-home .bn-lbl { display: block; }

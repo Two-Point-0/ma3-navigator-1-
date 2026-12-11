@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import SearchPicker from "@/components/SearchPicker";
 import { Crown, Medal, ShieldCheck, Swords } from "lucide-react";
 import { MA3_GTFS } from "@/data/ma3_gtfs";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
@@ -54,10 +55,7 @@ export default function RouteKing({ refreshKey }: { refreshKey: number }) {
   return <div className="ios-glass" style={{ padding: 11, marginBottom: 12 }}>
     <b style={{ display: "flex", alignItems: "center", gap: 7, fontSize: ".76rem" }}><Crown size={15} style={{ color: "#f5b301" }} />Route King</b>
     <p style={{ color: "var(--muted2)", fontSize: ".6rem", lineHeight: 1.5, margin: "5px 0 8px" }}>Pick your route and play. Lead a game on it to hold the crown. New kings are shielded for 15 minutes.</p>
-    <select className="finput" value={route} onChange={event => { setRoute(event.target.value); localStorage.setItem(KING_ROUTE_KEY, event.target.value); }}>
-      <option value="">Choose your route</option>
-      {MA3_GTFS.routes.map(item => <option key={item.id} value={item.id}>{item.sn}</option>)}
-    </select>
+    <SearchPicker label="Your route" title="Choose your route" placeholder="Search your route…" items={MA3_GTFS.routes.map(item => ({ id: item.id, label: item.sn, sub: item.ln }))} value={route} onPick={id => { setRoute(id); try { localStorage.setItem(KING_ROUTE_KEY, id); } catch { /* private mode */ } }} />
     {route && signedIn && <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
       <button className={`btn ${mode === "normal" ? "btn-ready" : "btn-ghost"}`} style={{ padding: "5px 9px", fontSize: ".58rem" }} onClick={() => pickMode("normal")}>Just play</button>
       <button className={`btn ${mode === "challenge" ? "btn-ready" : "btn-ghost"}`} style={{ padding: "5px 9px", fontSize: ".58rem" }} onClick={() => pickMode("challenge")}><Swords size={11} /> Challenge the king</button>

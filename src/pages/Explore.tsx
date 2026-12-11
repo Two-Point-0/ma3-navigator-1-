@@ -80,7 +80,6 @@ export default function ExplorePage() {
   const [sightEntry, setSightEntry] = useState<SightEntry | null>(null);
   const [posterRow, setPosterRow] = useState<PlacePosterRow | null>(null);
   const [posterOpen, setPosterOpen] = useState(false);
-  const [is3D, setIs3D] = useState(false);
   const [mapCenter, setMapCenter] = useState<[number, number]>(NAIROBI);
   const sheet = useSheet("peek");
   const mapRef = useRef<MapLibreHandle>(null);
@@ -188,7 +187,6 @@ export default function ExplorePage() {
     pinMarkers.current.forEach(marker => marker.remove());
     sightMarker.current?.remove();
   }, []);
-  useEffect(() => { mapInst.current?.easeTo({ pitch: is3D ? 48 : 0, bearing: is3D ? -14 : 0, duration: 600 }); }, [is3D]);
 
   const pickSight = (entry: SightEntry) => {
     setSelectedPin(null); setPosterRow(null); setSightEntry(entry); setPosterOpen(false);
@@ -254,12 +252,12 @@ export default function ExplorePage() {
   const sheetShown = Boolean(tab || inDetail);
   useEffect(() => { if (!sheetShown) sheet.setSnap("peek"); }, [sheetShown]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return <div style={{ position: "relative", height: "calc(100dvh - var(--top-h) - var(--nav-h))", marginTop: "-12px", overflow: "hidden" }}>
+  return <div style={{ position: "relative", height: "calc(100dvh - var(--top-h))", marginTop: "-12px", overflow: "hidden" }}>
     <MapLibreView ref={mapRef} center={NAIROBI} zoom={13} height="100%" borderRadius={0} onLoad={handleMapLoad} />
     <div style={{ position: "absolute", top: 10, left: 10, right: 10, zIndex: 50 }}>
       <PageTabs title="Explore" TitleIcon={MapPin} label="Explore sections" tone={tabTone} active={tab ?? ""} tabs={TABS} onChange={setSection} />
     </div>
-    <button aria-label={is3D ? "Switch to 2D map" : "Switch to 3D map"} onClick={() => setIs3D(value => !value)} style={{ position: "absolute", right: 12, top: 66, zIndex: 40, width: 40, height: 40, borderRadius: 12, border: "1px solid var(--border2)", background: "rgba(8,8,16,.82)", color: "var(--ready)", display: "grid", placeItems: "center" }}><Box size={17} /></button>
+
 
     <div {...sheet.panelProps} style={{ ...sheet.panelProps.style, display: sheetShown ? undefined : "none" }}>
       <div className="bpanel-head" style={{ padding: "2px 14px 8px" }}>

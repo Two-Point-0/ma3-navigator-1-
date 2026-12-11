@@ -92,7 +92,7 @@ function BottomNav() {
         const active = isActive(href);
         return (
           <Link key={href} href={href} aria-label={label} title={label}>
-            <div className={`bn ${active ? "on" : ""}`}>
+            <div className={`bn ${active ? "on" : ""}${href === "/" ? " bn-home" : ""}`}>
               <div className="bn-ic"><Icon size={19} strokeWidth={active ? 2.4 : 1.8} /></div>
               <span className="bn-lbl">{label}</span>
             </div>

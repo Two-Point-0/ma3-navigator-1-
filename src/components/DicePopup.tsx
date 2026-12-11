@@ -25,10 +25,12 @@ interface Props {
   /** true = it rolls by itself (computer or another player). false = the player taps the dice. */
   auto?: boolean;
   onRolled: (values: number[]) => void;
+  /** Show as a small dock beside the board instead of a pop-up over it. */
+  inline?: boolean;
 }
 
 /** A real dice that pops up in the middle of the game only when a roll is needed. Tap to roll, see the result, it goes away. */
-export default function DicePopup({ open, count = 1, label, color = "#f5b301", auto = false, onRolled }: Props) {
+export default function DicePopup({ open, count = 1, label, color = "#f5b301", auto = false, onRolled, inline = false }: Props) {
   const [phase, setPhase] = useState<"idle" | "rolling" | "result">("idle");
   const [faces, setFaces] = useState<number[]>(() => Array(count).fill(1));
   const timers = useRef<number[]>([]);
@@ -61,6 +63,16 @@ export default function DicePopup({ open, count = 1, label, color = "#f5b301", a
   }, [open, auto, phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const size = count === 2 ? 78 : 96;
+  if (inline) {
+    const s2 = 58;
+    return <div role="group" aria-label="Dice" onClick={open && !auto ? roll : undefined}
+      style={{ display: "grid", justifyItems: "center", gap: 6, padding: "8px 4px", borderRadius: 14, background: "rgba(8,12,24,.7)", border: `1px solid ${open ? color : "rgba(255,255,255,.14)"}`, boxShadow: open ? `0 0 14px ${color}66` : "none", cursor: open && !auto ? "pointer" : "default", width: "100%" }}>
+      <motion.div animate={phase === "rolling" ? { rotate: [0, 140, 290, 360], y: [0, -10, 0] } : open && phase === "idle" && !auto ? { y: [0, -4, 0] } : { rotate: 0, y: 0 }} transition={phase === "rolling" ? { duration: .6, repeat: Infinity } : { duration: 1.3, repeat: Infinity }}>
+        <Face value={faces[0]} size={s2} color={color} />
+      </motion.div>
+      <b style={{ fontSize: ".56rem", color: "#fff", textAlign: "center", lineHeight: 1.25 }}>{!open ? "Wait…" : phase === "rolling" ? "Rolling…" : phase === "result" ? `${faces[0]}` : auto ? `${label ?? ""}…` : "Tap to roll"}</b>
+    </div>;
+  }
   return <AnimatePresence>
     {open && <motion.div key="dice" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: .8 }} transition={{ duration: .22 }}
       style={{ position: "absolute", inset: 0, zIndex: 40, display: "grid", placeItems: "center", background: "rgba(2,6,23,.55)", backdropFilter: "blur(3px)", pointerEvents: auto ? "none" : "auto" }}

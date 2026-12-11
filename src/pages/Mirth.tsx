@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import SearchPicker from "@/components/SearchPicker";
 import { motion, AnimatePresence } from "framer-motion";
 import { Gamepad2, Search, Heart, ThumbsUp, Users, X, Swords, MessageSquareQuote, Crown, Dices, Brain, Grid3x3, BusFront, LoaderCircle, Trophy, Star, MapPin, Sparkles, Shield, Volume2, Zap, Gem, Route, PlusCircle, ShoppingBag, Puzzle, Grid2x2, Target, Mic2, Hammer, Landmark } from "lucide-react";
 import GameShell from "@/components/GameShell";
@@ -44,7 +45,10 @@ const GAMES: GameDef[] = [
   { id: "trivia", name: "Trivia", Icon: Brain, desc: "Pick Kenya or world categories and a level. Five questions a round.", players: "Route King" },
   { id: "memory", name: "Matatu Match", Icon: Puzzle, desc: "Flip cards and find all 8 pairs in the fewest moves.", players: "Route King" },
   { id: "snake", name: "Matatu Passenger Run", Icon: Target, desc: "Drive a matatu around Nairobi stages and collect waiting passengers.", players: "Route King" },
-  { id: "whack", name: "Matatu Stage Rush", Icon: Hammer, desc: "Race between Nairobi stages and pick up the waiting passengers.", players: "Route King" },
+  { id: "whack", name: "Matatu Stage Rush", Icon: Hammer, desc: "Drive your nganya up the road. Dodge traffic, police and roadblocks and pick up roadside passengers.", players: "Arcade" },
+  { id: "blocks", name: "Matatu Blocks", Icon: Grid3x3, desc: "3D-style falling blocks. Pack full lines like a matatu at rush hour.", players: "Arcade" },
+  { id: "pacrun", name: "Matatu Pac-Run", Icon: BusFront, desc: "Collect every passenger in the maze and run from the police. Fuel cans scare them.", players: "Arcade" },
+  { id: "crush", name: "Mandazi Crush", Icon: Sparkles, desc: "Match three Kenyan snacks. Swipe to swap and chain big combos.", players: "Arcade" },
 ];
 // Brand colours show how much you play each game: red = not touched yet, amber = tried it, green = you play it a lot.
 const PLAYS_KEY = "ma3_game_plays";
@@ -57,7 +61,10 @@ const LazyLudo = lazy(() => import("@/components/LudoGame"));
 const LazyMemory = lazy(() => import("@/components/MiniGames").then(m => ({ default: m.MemoryGame })));
 const LazyG2048 = lazy(() => import("@/components/MiniGames").then(m => ({ default: m.Game2048 })));
 const LazySnake = lazy(() => import("@/components/MiniGames").then(m => ({ default: m.SnakeGame })));
-const LazyWhack = lazy(() => import("@/components/MiniGames").then(m => ({ default: m.WhackGame })));
+const LazyWhack = lazy(() => import("@/components/ArcadeGames").then(m => ({ default: m.StageRushGame })));
+const LazyBlocks = lazy(() => import("@/components/ArcadeGames").then(m => ({ default: m.BlocksGame })));
+const LazyPacRun = lazy(() => import("@/components/ArcadeGames").then(m => ({ default: m.PacRunGame })));
+const LazyCrush = lazy(() => import("@/components/ArcadeGames").then(m => ({ default: m.SnackCrushGame })));
 const LazyMchongwano = lazy(() => import("@/components/Mchongwano"));
 const LazyTycoon = lazy(() => import("@/components/TycoonGame"));
 const FAVOURITES_KEY = "ma3_nganya_favourites_v1";
@@ -374,7 +381,7 @@ export default function MirthPage() {
   };
 
   return <div className="page-wrap" style={{ position: "relative", minHeight: "calc(100dvh - var(--top-h))", paddingTop: "calc(var(--top-h) + 8px)" }}>
-    <div style={{ position: "fixed", top: "var(--top-h)", left: 0, right: 0, bottom: "var(--nav-h)", zIndex: 0 }}><MapLibreView ref={mirthMapRef} center={NAIROBI} zoom={10} height="100%" borderRadius={0} onLoad={setMirthMap} /></div>
+    <div style={{ position: "fixed", top: "var(--top-h)", left: 0, right: 0, bottom: 0, zIndex: 0 }}><MapLibreView ref={mirthMapRef} center={NAIROBI} zoom={10} height="100%" borderRadius={0} onLoad={setMirthMap} /></div>
     <div className="inner" style={{ position: "absolute", top: 10, left: 0, right: 0, zIndex: 20 }}>
     <PageTabs title="Mirth" TitleIcon={Gamepad2} label="Mirth sections" active={section} tabs={TAB_OPTIONS} onChange={id => { setSection(id as Section); sheet.setSnap("full"); setSheetOpen(true); }} />
     </div>
@@ -424,13 +431,13 @@ export default function MirthPage() {
 
     {section === "nganya" && <section>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 9 }}><label>Matatu name<input data-page-search className="finput" placeholder="e.g. name or nickname" value={nganyaQuery} onChange={event => setNganyaQuery(event.target.value)} /></label><label>SACCO<input className="finput" placeholder="Search SACCO" value={saccoQuery} onChange={event => setSaccoQuery(event.target.value)} /></label></div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr auto", alignItems: "end", gap: 8, marginBottom: 10 }}><label>Route<select className="finput" value={routeFilter} onChange={event => setRouteFilter(event.target.value)}><option value="all">All routes</option>{routes.map(route => <option key={route} value={route}>{route}</option>)}</select></label><button className={`pill ${onlyFavourites ? "on" : ""}`} onClick={() => setOnlyFavourites(value => !value)}><Heart size={10} /> Favourites {favouriteNganyas.length}</button></div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr auto", alignItems: "end", gap: 8, marginBottom: 10 }}><SearchPicker label="Route" title="Filter by route" placeholder="Search a route…" items={[{ id: "all", label: "All routes" }, ...routes.map(route => ({ id: route, label: route }))]} value={routeFilter} onPick={setRouteFilter} /><button className={`pill ${onlyFavourites ? "on" : ""}`} onClick={() => setOnlyFavourites(value => !value)}><Heart size={10} /> Favourites {favouriteNganyas.length}</button></div>
       <div className="ios-glass" style={{ padding: 12, marginBottom: 10, borderLeft: "3px solid var(--ready)" }}>
         <b style={{ display: "flex", alignItems: "center", gap: 7, fontSize: ".76rem" }}><Swords size={15} style={{ color: "var(--ready)" }} />Route face-off · {leaderboardYear}</b>
         <p style={{ color: "var(--muted2)", fontSize: ".62rem", lineHeight: 1.5, marginTop: 6 }}>Pick two routes to compare votes. Vote for a specific Nganya on its route. Nobody is removed.</p>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 9 }}>
-          <label>Route A<select className="finput" value={battleRouteA || routeA?.route_code || ""} onChange={event => setBattleRouteA(event.target.value)}><option value="">Choose route</option>{routeStandings.map(route => <option key={route.route_code} value={route.route_code}>{route.route_label}</option>)}</select></label>
-          <label>Route B<select className="finput" value={battleRouteB || routeB?.route_code || ""} onChange={event => setBattleRouteB(event.target.value)}><option value="">Choose another</option>{routeStandings.filter(route => route.route_code !== (battleRouteA || routeA?.route_code)).map(route => <option key={route.route_code} value={route.route_code}>{route.route_label}</option>)}</select></label>
+          <SearchPicker label="Route A" title="Route A" placeholder="Search route A…" items={routeStandings.map(route => ({ id: route.route_code, label: route.route_label }))} value={battleRouteA || routeA?.route_code || ""} onPick={setBattleRouteA} />
+          <SearchPicker label="Route B" title="Route B" placeholder="Search route B…" items={routeStandings.filter(route => route.route_code !== (battleRouteA || routeA?.route_code)).map(route => ({ id: route.route_code, label: route.route_label }))} value={battleRouteB || routeB?.route_code || ""} onPick={setBattleRouteB} />
         </div>
         {leaderboardLoading ? <p style={{ color: "var(--muted2)", fontSize: ".63rem", marginTop: 9 }}>Loading annual route votes…</p> : routeA && routeB ? <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 10 }}>
           {[routeA, routeB].map((route, index) => <div key={route.route_code} className="card" style={{ padding: 10, borderColor: index === 0 ? "rgba(217,119,6,.38)" : "var(--border2)" }}>
@@ -481,7 +488,10 @@ export default function MirthPage() {
          selectedGame.id === "trivia" ? <LazyTrivia onStart={markTriviaStarted} onFinish={(score, total) => submitFinishedScore("trivia", Math.round((score / Math.max(1, total)) * 100))} /> :
          selectedGame.id === "memory" ? <LazyMemory onStart={() => void beginKingGame("memory")} onFinish={points => submitFinishedScore("memory", points)} /> :
          selectedGame.id === "snake" ? <LazySnake onStart={() => void beginKingGame("snake")} onFinish={points => submitFinishedScore("snake", points)} /> :
-         selectedGame.id === "whack" ? <LazyWhack onStart={() => void beginKingGame("whack")} onFinish={points => submitFinishedScore("whack", points)} /> : null}
+         selectedGame.id === "whack" ? <LazyWhack onStart={() => void beginKingGame("whack")} onFinish={points => submitFinishedScore("whack", points)} /> :
+         selectedGame.id === "blocks" ? <LazyBlocks /> :
+         selectedGame.id === "pacrun" ? <LazyPacRun /> :
+         selectedGame.id === "crush" ? <LazyCrush /> : null}
       </Suspense>}
     </GameShell>
   </div>;

@@ -6,6 +6,8 @@ const W = 300, H = 560, R = 9.5, POCKET = 19, RAIL = 14;
 const POCKETS: [number, number][] = [[RAIL - 4, RAIL - 4], [W - RAIL + 4, RAIL - 4], [RAIL - 6, H / 2], [W - RAIL + 6, H / 2], [RAIL - 4, H - RAIL + 4], [W - RAIL + 4, H - RAIL + 4]];
 const COLOURS = ["#f5f5f4", "#facc15", "#2563eb", "#dc2626", "#7c3aed", "#f97316", "#16a34a", "#7f1d1d", "#0a0a0a", "#facc15", "#2563eb", "#dc2626", "#7c3aed", "#f97316", "#16a34a", "#7f1d1d"];
 const MAX_POWER = 21;
+// 3D view: the table is tilted back with CSS perspective. These two numbers are also used to turn a finger position back into table coordinates.
+const TILT = 28 * Math.PI / 180, PERSPECTIVE = 1100;
 
 type Ball = { n: number; x: number; y: number; vx: number; vy: number; in: boolean };
 type Group = "solid" | "stripe";
@@ -22,6 +24,7 @@ function rack(): Ball[] {
 export default function PoolGame({ onStart, onFinish }: { onStart?: () => void; onFinish?: (points: number) => void }) {
   const [mode, setMode] = useState<"menu" | "cpu" | "pass">("menu");
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
   const balls = useRef<Ball[]>(rack());
   const moving = useRef(false);
   const turn = useRef(0); // 0 = you / player 1, 1 = computer / player 2
@@ -194,11 +197,11 @@ export default function PoolGame({ onStart, onFinish }: { onStart?: () => void; 
       for (const b of balls.current) {
         if (b.in) continue;
         const stripe = b.n > 8;
-        ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.beginPath(); ctx.ellipse(b.x + 2, b.y + 3, R, R * .8, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = "rgba(0,0,0,.38)"; ctx.beginPath(); ctx.ellipse(b.x + 3, b.y + 5, R * 1.05, R * .8, 0, 0, 7); ctx.fill();
         ctx.fillStyle = stripe ? "#f5f5f4" : COLOURS[b.n]; ctx.beginPath(); ctx.arc(b.x, b.y, R, 0, 7); ctx.fill();
         if (stripe) { ctx.save(); ctx.beginPath(); ctx.arc(b.x, b.y, R, 0, 7); ctx.clip(); ctx.fillStyle = COLOURS[b.n]; ctx.fillRect(b.x - R, b.y - R * .55, R * 2, R * 1.1); ctx.restore(); }
         if (b.n > 0) { ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(b.x, b.y, R * .42, 0, 7); ctx.fill(); ctx.fillStyle = "#000"; ctx.font = "bold 6.5px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(String(b.n), b.x, b.y + .3); }
-        const sh = ctx.createRadialGradient(b.x - R * .35, b.y - R * .4, 1, b.x, b.y, R); sh.addColorStop(0, "rgba(255,255,255,.65)"); sh.addColorStop(.35, "rgba(255,255,255,0)"); sh.addColorStop(1, "rgba(0,0,0,.4)");
+        const sh = ctx.createRadialGradient(b.x - R * .35, b.y - R * .4, 1, b.x, b.y, R); sh.addColorStop(0, "rgba(255,255,255,.85)"); sh.addColorStop(.3, "rgba(255,255,255,.08)"); sh.addColorStop(.75, "rgba(0,0,0,.18)"); sh.addColorStop(1, "rgba(0,0,0,.55)");
         ctx.fillStyle = sh; ctx.beginPath(); ctx.arc(b.x, b.y, R, 0, 7); ctx.fill();
       }
       if (powerRef.current) { const a2 = aim.current; const l = a2 ? Math.min(Math.hypot(cueBall.x - a2.x, cueBall.y - a2.y), 130) / 130 : 0; (powerRef.current.firstChild as HTMLElement).style.width = `${Math.round(l * 100)}%`; }
@@ -232,9 +235,16 @@ export default function PoolGame({ onStart, onFinish }: { onStart?: () => void; 
     return () => cancelAnimationFrame(raf);
   }, [mode, fire]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** Finger position -> table position, undoing the tilt (a closed-form inverse of CSS perspective + rotateX). */
   const point = (e: React.PointerEvent) => {
-    const rect = canvasRef.current!.getBoundingClientRect();
-    return { x: ((e.clientX - rect.left) / rect.width) * W, y: ((e.clientY - rect.top) / rect.height) * H };
+    const rect = frameRef.current!.getBoundingClientRect();
+    const w = frameRef.current!.offsetWidth, h = frameRef.current!.offsetHeight;
+    const X = e.clientX - (rect.left + rect.width / 2), Y = e.clientY - (rect.top + rect.height / 2);
+    const k = Math.sin(TILT); // the top edge leans away from the viewer, so the bottom edge looks bigger
+    const v = (Y * PERSPECTIVE) / (PERSPECTIVE * Math.cos(TILT) + k * Y);
+    const scale = PERSPECTIVE / (PERSPECTIVE - k * v);
+    const u = X / scale;
+    return { x: ((u + w / 2) / w) * W, y: ((v + h / 2) / h) * H };
   };
   const canAim = () => !moving.current && !over.current && (modeRef.current === "pass" || turn.current === 0);
   const down = (e: React.PointerEvent) => { if (!canAim()) return; (e.target as Element).setPointerCapture?.(e.pointerId); aim.current = point(e); };
@@ -262,8 +272,12 @@ export default function PoolGame({ onStart, onFinish }: { onStart?: () => void; 
   return <div style={{ display: "grid", gap: 8, justifyItems: "center", width: "100%" }}>
     <div style={{ display: "flex", justifyContent: "space-between", width: "min(100%, calc((100dvh - 230px) * 0.536))" }}>{tray(0)}{tray(1)}</div>
     <p aria-live="polite" style={{ margin: 0, fontSize: ".64rem", color: "#cffafe", textAlign: "center", minHeight: 30 }}>{status}</p>
-    <canvas ref={canvasRef} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
-      style={{ width: "min(100%, calc((100dvh - 230px) * 0.536))", aspectRatio: `${W}/${H}`, touchAction: "none", borderRadius: 18, boxShadow: "0 14px 36px rgba(0,0,0,.6)" }} />
+    <div style={{ perspective: PERSPECTIVE, width: "min(100%, calc((100dvh - 230px) * 0.536))", padding: "6px 0 26px" }}>
+      <div ref={frameRef} style={{ width: "100%", aspectRatio: `${W}/${H}`, transform: `rotateX(${(TILT * 180 / Math.PI).toFixed(1)}deg)`, transformOrigin: "50% 50%", filter: "drop-shadow(0 26px 22px rgba(0,0,0,.65))" }}>
+        <canvas ref={canvasRef} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+          style={{ width: "100%", height: "100%", display: "block", touchAction: "none", borderRadius: 18 }} />
+      </div>
+    </div>
     <div className="pl-power" ref={powerRef} aria-label="Shot power"><i /></div>
     <div style={{ display: "flex", gap: 8 }}>
       <button className="btn btn-ghost" style={{ padding: "7px 14px" }} onClick={() => start(mode as "cpu" | "pass")}>New game</button>

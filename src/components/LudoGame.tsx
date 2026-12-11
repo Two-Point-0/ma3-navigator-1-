@@ -207,13 +207,9 @@ export default function LudoGame({ onFinish, onStart, joinCode }: Props) {
   const diceOpen = state.phase === "roll" && (myTurn || cpuDrives);
 
   return <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, width: "100%" }}>
-    <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "center" }}>
-      {state.seats.map(item => <motion.div key={item.seat} animate={{ scale: state.turn === item.seat && state.phase !== "over" ? 1.06 : 1 }} className={`lu-seat${state.turn === item.seat && state.phase !== "over" ? " turn" : ""}`} style={{ color: SEAT_COLOUR[item.seat], padding: "6px 12px", borderRadius: 99, fontSize: ".62rem", fontWeight: 700, background: state.turn === item.seat ? `${SEAT_COLOUR[item.seat]}33` : "rgba(255,255,255,.04)", border: `1.5px solid ${state.turn === item.seat ? SEAT_COLOUR[item.seat] : "var(--border)"}` }}>
-        {item.name.length > 16 ? item.name.slice(0, 15) + "…" : item.name} · {home(item.seat)}/4
-      </motion.div>)}
-    </div>
     <p aria-live="polite" style={{ margin: 0, minHeight: 32, textAlign: "center", fontSize: ".74rem", fontWeight: 700 }}>{state.msg}</p>
-    <svg className="lu-board" viewBox="0 0 15 15" style={{ width: "min(100%, calc(100dvh - 250px))", aspectRatio: "1", borderRadius: 16, background: "radial-gradient(circle at 50% 40%, #16213b, #080c18)", border: "3px solid #3b2a12", boxShadow: "0 0 0 2px #f5b30166" }} role="img" aria-label="Ludo board">
+    <div style={{ display: "flex", gap: 8, alignItems: "flex-start", justifyContent: "center", width: "100%" }}>
+    <svg className="lu-board" viewBox="0 0 15 15" style={{ flex: "1 1 0", minWidth: 0, width: "min(calc(100% - 92px), calc(100dvh - 250px))", aspectRatio: "1", borderRadius: 16, background: "radial-gradient(circle at 50% 40%, #16213b, #080c18)", border: "3px solid #3b2a12", boxShadow: "0 0 0 2px #f5b30166" }} role="img" aria-label="Ludo board">
       <defs>
         <radialGradient id="lu-tok" cx=".35" cy=".3" r=".8"><stop offset="0" stopColor="#fff" stopOpacity=".85" /><stop offset=".4" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor="#000" stopOpacity=".45" /></radialGradient>
         <linearGradient id="lu-cell" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".55" /><stop offset="1" stopColor="#000" stopOpacity=".12" /></linearGradient>
@@ -250,12 +246,19 @@ export default function LudoGame({ onFinish, onStart, joinCode }: Props) {
         </g>;
       }))}
     </svg>
+    <div style={{ width: 84, flexShrink: 0, display: "grid", gap: 8 }}>
+      <DicePopup inline open={diceOpen} auto={cpuDrives} label={turnSeat?.name} color={SEAT_COLOUR[state.turn]} onRolled={values => act({ type: "rolled", value: values[0] })} />
+      {state.seats.map(item => { const on = state.turn === item.seat && state.phase !== "over"; return <div key={item.seat} style={{ padding: "6px 6px", borderRadius: 10, background: on ? `${SEAT_COLOUR[item.seat]}33` : "rgba(255,255,255,.05)", border: `1.5px solid ${on ? SEAT_COLOUR[item.seat] : "rgba(255,255,255,.12)"}`, boxShadow: on ? `0 0 10px ${SEAT_COLOUR[item.seat]}88` : "none" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 5 }}><span style={{ width: 9, height: 9, borderRadius: "50%", background: SEAT_COLOUR[item.seat], flexShrink: 0 }} /><b style={{ fontSize: ".58rem", color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.name}</b></div>
+        <small style={{ fontSize: ".54rem", color: "var(--muted2)" }}>{home(item.seat)}/4 home{on ? " · playing" : ""}</small>
+      </div>; })}
+    </div>
+    </div>
     {state.phase === "over" && <div style={{ display: "flex", gap: 8, width: "100%", maxWidth: 420 }}>
       {!online && <button className="btn btn-go" style={{ ...btn, flex: 1 }} onClick={() => begin(newGame(state.seats.map(s => ({ ...s }))))}>Play again</button>}
       {online && isHost && <button className="btn btn-go" style={{ ...btn, flex: 1 }} onClick={() => begin(newGame(state.seats.map(s => ({ ...s }))) ) } >Play again</button>}
       <button className="btn btn-ghost" style={{ ...btn, flex: 1 }} onClick={leave}>Back to menu</button>
     </div>}
     {state.phase !== "over" && <button className="btn btn-ghost" style={{ ...btn, fontSize: ".6rem" }} onClick={leave}>{online ? "Leave game" : "Quit game"}</button>}
-    <DicePopup open={diceOpen} auto={cpuDrives} label={turnSeat?.name} color={SEAT_COLOUR[state.turn]} onRolled={values => act({ type: "rolled", value: values[0] })} />
   </div>;
 }

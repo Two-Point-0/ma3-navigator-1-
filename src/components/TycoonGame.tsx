@@ -347,14 +347,14 @@ export default function TycoonGame({ onStart, onFinish }: { onStart?: () => void
   const timer = useRef<number | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const landscape = useLandscape();
-  const COLS = landscape ? 14 : 8, ROWS = landscape ? 8 : 14;
+  const COLS = 11, ROWS = 11; // a true square board: 11 x 11 squares round the edge = 40 tiles
 
   useEffect(() => { onStart?.(); return () => { if (timer.current) window.clearInterval(timer.current); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Cell width drives every font size on the board, so names always fit inside their boxes.
   const started = G !== null;
   useEffect(() => {
     const el = boardRef.current; if (!el) return;
-    const set = () => el.style.setProperty("--cw", `${Math.max(30, el.clientWidth / COLS)}px`);
+    const set = () => el.style.setProperty("--cw", `${Math.max(24, el.clientWidth / 12.2)}px`);
     set(); const ro = new ResizeObserver(set); ro.observe(el); return () => ro.disconnect();
   }, [COLS, started]);
 
@@ -411,16 +411,17 @@ export default function TycoonGame({ onStart, onFinish }: { onStart?: () => void
   const myBuildable = (Object.keys(GROUP_IDX) as Gp[]).filter(g => ownsSet(G, 0, g));
   const cell = BOARD.map((sp, index) => ({ sp, index, pos: tilePosition(index, COLS, ROWS) }));
 
-  const centre = <>
-    <div className="ty-col">
-      <div className="ty-title"><BusFront size={15} /> NAIROBI TYCOON</div>
+  const players = <div className="ty-col">
       <div className="ty-players">{G.players.map((p, i) => <div key={i} className={`ty-pl${G.turn === i && G.phase !== "over" ? " act" : ""}${p.out ? " out" : ""}`} style={{ ["--pc" as string]: PLAYER_COLOURS[i] }}>
         <i>{p.token}</i><b>{p.name}{p.yard ? " 🚓" : ""}{p.cards ? ` 🎟️×${p.cards}` : ""}</b><small>{G.owner.filter(o => o === i).length} 🏠</small><span>{money(Math.max(0, p.cash))}</span></div>)}</div>
-    </div>
-    <div className="ty-col">
-      <div className="ty-diceRow">{faces.map((f, i) => <div key={i} className={`ty-die${rolling ? " roll" : ""}`} aria-label={`Die ${f}`}>{FACES[f - 1]}</div>)}</div>
-      {G.card ? <div className="ty-card"><b>{G.card.deck}</b>{G.card.text}</div> : null}
-      <p className="ty-msg" aria-live="polite">{rolling ? "Rolling…" : G.msg}</p>
+    </div>;
+  const centre = <>
+    <div className="ty-title"><BusFront size={14} /> NAIROBI TYCOON</div>
+    <div className="ty-diceRow">{faces.map((f, i) => <div key={i} className={`ty-die${rolling ? " roll" : ""}`} aria-label={`Die ${f}`}>{FACES[f - 1]}</div>)}</div>
+    {G.card ? <div className="ty-card"><b>{G.card.deck}</b>{G.card.text}</div> : <p className="ty-msg" aria-live="polite">{rolling ? "Rolling…" : G.msg}</p>}
+  </>;
+  const controls = <div className="ty-col">
+      {G.card && <p className="ty-msg" aria-live="polite">{rolling ? "Rolling…" : G.msg}</p>}
       {G.phase !== "over" && <div className="ty-actions">
         {myTurn && G.phase === "roll" && <>
           {cur.yard && <button className="ty-btn red sm" onClick={() => setG(payFine(G))}>Pay {money(JAIL_FINE)}</button>}
@@ -436,15 +437,15 @@ export default function TycoonGame({ onStart, onFinish }: { onStart?: () => void
         {!myTurn && <small style={{ gridColumn: "1 / -1", textAlign: "center", color: "#cbd5e1", fontSize: ".6rem" }}>{cur.name} is playing…</small>}
         <button className="ty-btn grey sm" onClick={() => setConfirmEnd(true)}><Flag size={13} /> End game</button>
       </div>}
-    </div>
-  </>;
+    </div>;
 
   return <div className={`ty-root${landscape ? " wide" : ""}`}>
-    <div ref={boardRef} className={`ty-board${landscape ? " wide" : ""}`} style={{ gridTemplateColumns: `repeat(${COLS},minmax(0,1fr))`, gridTemplateRows: `repeat(${ROWS},minmax(0,1fr))`, aspectRatio: `${COLS} / ${ROWS}` }}>
+   <div className="ty-stage">
+    <div ref={boardRef} className="ty-board" style={{ gridTemplateColumns: "1.6fr repeat(9,minmax(0,1fr)) 1.6fr", gridTemplateRows: "1.6fr repeat(9,minmax(0,1fr)) 1.6fr", aspectRatio: "1 / 1" }}>
       {cell.map(({ sp, index, pos: [row, col] }) => {
         const o = G.owner[index], tokens = G.players.filter(p => !p.out && p.pos === index);
         const special = sp.k !== "prop";
-        return <button key={index} type="button" className={`ty-cell${special ? " special" : ""}${G.mg[index] ? " mg" : ""}${look === index ? " sel" : ""}${cur.pos === index && G.phase !== "over" ? " here" : ""}`}
+        return <button key={index} type="button" data-side={index % 10 === 0 ? "corner" : index < 10 ? "bottom" : index < 20 ? "left" : index < 30 ? "top" : "right"} className={`ty-cell${special ? " special" : ""}${G.mg[index] ? " mg" : ""}${look === index ? " sel" : ""}${cur.pos === index && G.phase !== "over" ? " here" : ""}`}
           style={{ gridRow: row + 1, gridColumn: col + 1, borderColor: o >= 0 ? PLAYER_COLOURS[o] : undefined }} onClick={() => setLook(look === index ? null : index)}
           aria-label={`${sp.full}${sp.price ? `, ${money(sp.price)}` : ""}${o >= 0 ? `, owned by ${G.players[o].name}` : ""}`}>
           {sp.k === "prop" ? <>
@@ -459,11 +460,11 @@ export default function TycoonGame({ onStart, onFinish }: { onStart?: () => void
           {tokens.length > 0 && <span className="tk">{tokens.map(p => <span key={p.name}>{p.token}</span>)}</span>}
         </button>;
       })}
-      <div className={`ty-centre${landscape ? " wide" : ""}`} style={{ gridRow: `2 / ${ROWS}`, gridColumn: `2 / ${COLS}`, position: "relative" }}>
+      <div className="ty-centre" style={{ gridRow: "2 / 11", gridColumn: "2 / 11", position: "relative" }}>
         {centre}
       </div>
 
-      {lookSp && look !== null && <div className="ty-sheet" onClick={() => setLook(null)} role="dialog" aria-label={`${lookSp.full} details`} style={{ inset: landscape ? "6% 22%" : "14% 10%" }}>
+      {lookSp && look !== null && <div className="ty-sheet" onClick={() => setLook(null)} role="dialog" aria-label={`${lookSp.full} details`} style={{ inset: "14% 10%" }}>
         <div className="hd" style={{ background: lookSp.g ? COLORS[lookSp.g] : "#e7dfc6", color: lookSp.g === "yellow" || lookSp.g === "lightblue" || !lookSp.g ? "#111" : "#fff" }}>{lookSp.icon ?? ""} {lookSp.full}</div>
         <div className="bd">
           {lookSp.k === "prop" && <table className="ty-rent"><tbody>
@@ -484,7 +485,7 @@ export default function TycoonGame({ onStart, onFinish }: { onStart?: () => void
         <div className="ft"><button className="ty-btn sm grey" onClick={() => setLook(null)}>Close</button></div>
       </div>}
 
-      {showBuild && <div className="ty-sheet dark" role="dialog" aria-label="Build houses and hotels" style={{ inset: landscape ? "4% 14%" : "8% 5%" }}>
+      {showBuild && <div className="ty-sheet dark" role="dialog" aria-label="Build houses and hotels" style={{ inset: "8% 5%" }}>
         <div className="hd"><Hammer size={15} /> Build houses &amp; hotels</div>
         <div className="bd">
           <p style={{ marginTop: 0, color: "#cbd5e1" }}>Own every estate of a colour to build. Build evenly: 4 houses, then a hotel. Cash: <b>{money(G.players[0].cash)}</b></p>
@@ -512,6 +513,8 @@ export default function TycoonGame({ onStart, onFinish }: { onStart?: () => void
         <button className="ty-btn roll" onClick={() => { reported.current = false; setG(null); }}><RotateCcw size={15} /> Play again</button>
       </div>}
     </div>
+    <div className="ty-side">{players}{controls}</div>
+   </div>
     <p className="ty-rules">Tap any square for its rent table. Rent doubles on an unbuilt full colour set. Stages pay 25–200 by number owned; utilities pay 4× or 10× the dice. If you cannot pay, buildings are sold and estates mortgaged for you, and you go bankrupt if that is not enough.</p>
   </div>;
 }
