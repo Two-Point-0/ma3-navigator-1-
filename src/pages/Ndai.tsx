@@ -1,10 +1,13 @@
+import { pathBetween, routeShape } from "@/lib/roadPath";
+import OrderPanel from "@/components/OrderPanel";
 import { useEffect, useMemo, useState, useRef } from "react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   MapPin, Navigation, Clock, Wallet, Star, X,
   CheckCircle, Phone, MessageCircle,
   Bike, Car, Crown, Users, Share2, Info, Plus, UserRound, ShoppingCart, Search, Compass,
+  Package,
 } from "lucide-react";
 import { toast } from "sonner";
 import maplibregl from "maplibre-gl";
@@ -24,11 +27,11 @@ import { APP_MODE, PROTOTYPE_NOTICE } from "@/lib/appMode";
 
 const NAIROBI: [number, number] = [-1.2864, 36.8172];
 
-type Tab = "ride" | "carpool" | "delivery" | "tours";
+type Tab = "ride" | "carpool" | "delivery";
 const NDAI_TABS = [
   { id: "ride", label: "Ndai", Icon: Car },
   { id: "carpool", label: "Carpool", Icon: Share2 },
-  { id: "tours", label: "Tours", Icon: Compass },
+  { id: "delivery", label: "Order", Icon: Package },
 ] as const;
 
 const RIDE_TYPES = [
@@ -71,13 +74,8 @@ function passengerFuelShare(distanceKm: number, passengerCount: number) {
 }
 
 /** Stable, clearly-labelled Nairobi sketch route for the interactive prototype. */
-function demoRoute(from: string, to: string): [number, number][] {
-  const seed = (value: string) => [...value.toLowerCase()].reduce((n, char) => (n * 31 + char.charCodeAt(0)) >>> 0, 7);
-  const a = seed(from), b = seed(to);
-  const start: [number, number] = [-1.32 + (a % 600) / 10000, 36.75 + (a % 850) / 10000];
-  const end: [number, number] = [-1.32 + (b % 600) / 10000, 36.75 + (b % 850) / 10000];
-  return [start, [(start[0] + end[0]) / 2 + 0.008, (start[1] + end[1]) / 2 - 0.006], end];
-}
+const offerPath = (offer: { id: string; routeId: string; fromArea: string; toArea: string; path?: [number, number][] }): [number, number][] => offer.path ?? (offer.id.startsWith("cp") ? routeShape(offer.routeId) : undefined) ?? pathBetween(offer.fromArea, offer.toArea).path;
+function demoRoute(from: string, to: string): [number, number][] { return pathBetween(from, to).path; }
 interface CarpoolOffer {
   id: string;
   driverName: string;
@@ -93,6 +91,7 @@ interface CarpoolOffer {
   fuelCost: number;
   rating: number;
   routeId: string;
+  path?: [number, number][];
 }
 
 function buildCarpoolOffers(): CarpoolOffer[] {
@@ -121,6 +120,7 @@ const CARPOOL_OFFERS = buildCarpoolOffers();
 type RideStage = "idle" | "options" | "searching" | "booked" | "rate";
 
 export default function NdaiPage() {
+  const [, setLocation] = useLocation();
   const [tab, setTab]         = useState<Tab>("ride");
   const [mapReady, setMapReady] = useState<import("maplibre-gl").Map | null>(null);
   const [here, setHere] = useState<{ latitude: number; longitude: number } | null>(null);
@@ -180,7 +180,7 @@ export default function NdaiPage() {
   useEffect(() => {
     if (!mapReady) return;
     removeLineLayer(mapReady, "ndai-demo-route"); removePointLayer(mapReady, "ndai-demo-route-points");
-    if (!demoPath?.length || tab === "tours") return;
+    if (!demoPath?.length) return;
     setLineLayer(mapReady, "ndai-demo-route", demoPath, "#d97706", 5, .95, true);
     const destination = demoPath[demoPath.length - 1];
     setPointLayer(mapReady, "ndai-demo-route-points", [{ id: "start", lat: demoPath[0][0], lon: demoPath[0][1], color: "#16a34a", radius: 8 }, { id: "destination", lat: destination[0], lon: destination[1], color: "#dc2626", radius: 8 }], 9);
@@ -236,19 +236,20 @@ export default function NdaiPage() {
 
   const bookCarpool = (offer: CarpoolOffer) => {
     if (APP_MODE.demo || !APP_MODE.realPayments || !APP_MODE.liveTransport) {
-      setBookedCarpool(offer); setDemoPath(demoRoute(offer.fromArea, offer.toArea));
+      setBookedCarpool(offer); setDemoPath(offerPath(offer));
       toast.success("Practice seat reserved. No payment was taken."); return;
     }
     if (!pay(offer.contribution)) { toast("Insufficient wallet balance — top up in Profile"); return; }
     setBookedCarpool(offer);
-    setDemoPath(demoRoute(offer.fromArea, offer.toArea));
+    setDemoPath(offerPath(offer));
     toast(`Seat reserved with ${offer.driverName} — KES ${offer.contribution} cost-share paid`);
   };
 
   const compareByMa3 = (from: string, to: string) => {
-    const path = demoRoute(from, to), point = path[path.length - 1];
+    const { path, routeId } = pathBetween(from, to), point = path[path.length - 1];
     sessionStorage.setItem("ma3_destination", JSON.stringify({ name: to, lat: point[0], lon: point[1] }));
-    window.location.assign("/ma3");
+    if (routeId) sessionStorage.setItem("ma3_select_route", routeId);
+    setLocation("/ma3"); // stays inside the app, so nothing reloads
   };
 
   const postOffer = () => {
@@ -258,7 +259,7 @@ export default function NdaiPage() {
       id: `mine${Date.now()}`, driverName: "You", Icon: UserRound, plate: "Your car",
       carModel: "Your vehicle", fromArea: offerFrom, toArea: offerTo,
       departTime: offerTime, seatsAvailable: offerSeats, contribution: estimatedOfferShare,
-      distanceKm: offerDistance, fuelCost: estimatedOfferFuel, rating: 5.0, routeId: ROUTES[0].id,
+      distanceKm: offerDistance, fuelCost: estimatedOfferFuel, rating: 5.0, routeId: pathBetween(offerFrom, offerTo).routeId ?? ROUTES[0].id, path: pathBetween(offerFrom, offerTo).path,
     };
     setMyOffers(p => [...p, newOffer]);
     setDailyOffers(count => { const next = count + 1; localStorage.setItem(CARPOOL_DAILY_KEY, JSON.stringify({ date: new Date().toISOString().slice(0, 10), count: next })); return next; });
@@ -279,10 +280,9 @@ export default function NdaiPage() {
       <MapLibreView ref={mapRef} center={NAIROBI} zoom={13} height="100%" borderRadius={0}
         onLoad={m => { mapInst.current = m; setMapReady(m); }} />
 
-      <TourVanLayer map={mapReady} active={tab === "tours"} />
       {(tab === "ride" || tab === "delivery") && <DemoRidersLayer map={mapReady} />}
       <div style={{ position: "absolute", top: 10, left: 10, right: 10, zIndex: 50 }}>
-        <PageTabs title="Ride" TitleIcon={Car} label="Ride sections" active={sheetOpen ? (tab === "delivery" ? "ride" : tab) : ""} tabs={NDAI_TABS} onChange={value => { if (value !== tab) { setDemoPath(null); } setTab(value as Tab); sheet.setSnap("full"); setSheetOpen(true); }} />
+        <PageTabs title="Ride" TitleIcon={Car} label="Ride sections" active={sheetOpen ? tab : ""} tabs={NDAI_TABS} onChange={value => { if (value !== tab) { setDemoPath(null); } setTab(value as Tab); sheet.setSnap("full"); setSheetOpen(true); }} />
       </div>
 
       {/* ══════ NDAI TAB: the same flow as Uber (practice mode) ══════ */}
@@ -346,8 +346,8 @@ export default function NdaiPage() {
                   <div className="card" style={{ padding: 12, marginBottom: 10, borderColor: "rgba(22,163,74,.25)" }}>
                     <p style={{ fontSize: ".74rem", fontWeight: 700, marginBottom: 8 }}>I'm driving to work — post my commute</p>
                     <div style={{ display: "flex", flexDirection: "column", gap: 7, marginBottom: 8 }}>
-                      <input className="finput" placeholder="From (e.g. Rongai)" value={offerFrom} onChange={e => setOfferFrom(e.target.value)} />
-                      <input className="finput" placeholder="To (e.g. CBD / Westlands)" value={offerTo} onChange={e => setOfferTo(e.target.value)} />
+                      <PlacePicker text={offerFrom} onText={setOfferFrom} onPlace={place => setOfferFrom(place.name)} color="var(--go)" placeholder="From (e.g. Rongai stage)" />
+                      <PlacePicker text={offerTo} onText={setOfferTo} onPlace={place => setOfferTo(place.name)} color="var(--stop)" placeholder="To (e.g. CBD or Westlands)" />
                       <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
                         <input type="time" className="finput" value={offerTime} onChange={e => setOfferTime(e.target.value)} style={{ width: 120 }} />
                         <div className="tab-row" style={{ flex: "1 1 200px", flexWrap: "wrap" }}>{[1, 2, 3].map(n => <button key={n} type="button" className={`pill${offerSeats === n ? " on" : ""}`} onClick={() => setOfferSeats(n)}>{n} seat{n > 1 ? "s" : ""}</button>)}</div>
@@ -446,52 +446,16 @@ export default function NdaiPage() {
 
   {/* ══════ BODA BASKET MOTORBIKE SHOPPING DELIVERY ══════ */}
   <AnimatePresence>
-    {sheetOpen && tab === "tours" && (
+    {sheetOpen && tab === "delivery" && (
       <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", damping: 28, stiffness: 300 }}
-        {...sheet.panelProps} style={{ ...sheet.panelProps.style, padding: "0 1rem 1.4rem" }}>
-        <button {...sheet.gripProps} style={{ ...sheet.gripProps.style, width: "100%", border: 0, background: "transparent", padding: "10px 0" }} />
-        <b style={{ display: "block", fontSize: ".78rem", marginBottom: 8 }}>Tours &amp; tour vans</b>
-        <LocalPanel map={mapReady} userLocation={here} requestLocation={findMe} fixedCategory="tours" />
-      </motion.div>
-    )}
-    {sheetOpen && tab === "delivery" && delStage === "idle" && (
-      <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
-        transition={{ type: "spring", damping: 28, stiffness: 300 }}
-        {...sheet.panelProps} style={{ ...sheet.panelProps.style, padding: "0 1rem 1.4rem" }}>
-        <div className="bpanel-head"><div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}><button {...sheet.gripProps} /><button className="icon-btn" aria-label="Close panel" onClick={() => setSheetOpen(false)}><X size={14} /></button></div>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
-          <Bike size={18} style={{ color: "var(--ready)" }} />
-          <span style={{ fontFamily: "var(--font-display)", fontSize: ".92rem", fontWeight: 900 }}>Boda Basket</span>
+        {...sheet.panelProps} style={{ ...sheet.panelProps.style, overflowY: "hidden" }}>
+        <div className="bpanel-head"><div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}><button {...sheet.gripProps} /><button className="icon-btn" aria-label="Close panel" onClick={() => setSheetOpen(false)}><X size={15} /></button></div>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}><Package size={18} style={{ color: "var(--ready)" }} /><span style={{ fontFamily: "var(--font-display)", fontSize: ".95rem", fontWeight: 900 }}>Order a delivery</span></div>
+          <p style={{ fontSize: ".62rem", color: "var(--muted2)", lineHeight: 1.5, marginBottom: 4 }}>Food, groceries, medicine, parcels, shopping, or a pickup or lorry for heavy loads.</p>
         </div>
-        <p style={{ fontSize: ".63rem", color: "var(--muted2)", lineHeight: 1.5, marginBottom: 10 }}>A boda rider collects your basket from the store and delivers it to you.</p></div><div className="bpanel-scroll" style={{ padding: "0 14px 14px" }}>
-
-        {shopItems.length ? <div className="card" style={{ padding: 11, marginBottom: 9 }}>
-          <p className="sec-label" style={{ marginBottom: 6 }}>Your shared shopping basket</p>
-          {shopItems.map(item => <div key={item.productId} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "4px 0", fontSize: ".65rem" }}><span>{item.quantity} × {item.name}{item.unit ? ` · ${item.unit}` : ""}</span><span style={{ color: "var(--muted2)" }}>{item.category}</span></div>)}
-          {shopBranch && <p style={{ borderTop: "1px solid var(--border)", paddingTop: 8, marginTop: 7, fontSize: ".64rem", color: "var(--ready)" }}>Pickup: {shopBranch.store} · {shopBranch.branchName}{shopBranch.region ? `, ${shopBranch.region}` : ""}<br /><span style={{ color: "var(--muted2)", fontSize: ".58rem" }}>Latest observed basket subtotal: KES {shopBranch.totalKes.toLocaleString()} — not a checkout quote.</span></p>}
-        </div> : <div className="card" style={{ padding: 12, marginBottom: 9 }}>
-          <p style={{ fontSize: ".67rem", color: "var(--muted2)", lineHeight: 1.5 }}>Build your basket in Market and pick a branch first.</p>
-          <Link href="/market"><button className="btn btn-ready" style={{ marginTop: 9 }}><ShoppingCart size={13} /> Open Market</button></Link>
-        </div>}
-
-        {shopItems.length > 0 && (shopBranch ? <div style={{ marginBottom: 9 }}><label>Delivery address or landmark</label><div style={{ position: "relative" }}><MapPin size={12} style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--stop)" }} /><input data-page-search className="finput" style={{ paddingLeft: 30 }} placeholder="Where should the motorbike rider deliver?" value={delTo} onChange={event => setDelTo(event.target.value)} /></div></div> : <div className="card" style={{ padding: 10, marginBottom: 9, fontSize: ".63rem", color: "var(--muted2)" }}>Pick a branch in Market first.<Link href="/market" style={{ color: "var(--ready)", marginLeft: 5 }}>Choose branch ↗</Link></div>)}
-
-        <div className="ios-glass" style={{ padding: 9, marginBottom: 9 }}><p style={{ fontSize: ".59rem", color: "var(--muted2)", lineHeight: 1.5, margin: 0 }}>Practice mode: stock, fees, riders and payment are not live yet.</p></div>
-        <button className="btn btn-ready" style={{ width: "100%", padding: 12, justifyContent: "center", opacity: shopItems.length && shopBranch ? 1 : .55 }} onClick={bookDelivery}>
-          <Bike size={14} /> Prepare shopping request draft
-        </button>
+        <div className="bpanel-scroll" style={{ minHeight: 0, overscrollBehavior: "contain" }}>
+          <OrderPanel onClose={() => setSheetOpen(false)} basketText={shopItems.length ? shopItems.map(i => `${i.quantity} x ${i.name}`).join(", ") : undefined} basketPickup={shopBranch ? `${shopBranch.store} ${shopBranch.branchName}` : undefined} />
         </div>
-      </motion.div>
-    )}
-    {sheetOpen && tab === "delivery" && delStage === "drafted" && (
-      <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", damping: 26, stiffness: 300 }}
-        {...sheet.panelProps} style={{ ...sheet.panelProps.style, padding: "0 1rem 1.6rem", textAlign: "center" }}>
-        <div className="bpanel-head"><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><button {...sheet.gripProps} /><button className="icon-btn" aria-label="Close panel" onClick={() => setSheetOpen(false)}><X size={14} /></button></div></div>
-        <CheckCircle size={34} style={{ color: "var(--ready)", margin: "8px auto" }} />
-        <p style={{ fontFamily: "var(--font-display)", fontSize: ".95rem", fontWeight: 900, color: "var(--ready)", marginBottom: 4 }}>Shopping request draft prepared</p>
-        <p style={{ fontSize: ".65rem", color: "var(--muted2)", lineHeight: 1.5, marginBottom: 10 }}>Draft only. No rider sent, no fee quoted, no money taken.</p>
-        <div className="card" style={{ padding: 10, textAlign: "left", marginBottom: 10 }}><p style={{ fontSize: ".65rem" }}>Pickup: {shopBranch?.store} · {shopBranch?.branchName}</p><p style={{ fontSize: ".65rem", marginTop: 4 }}>Deliver to: {delTo}</p><p style={{ fontSize: ".6rem", color: "var(--muted2)", marginTop: 4 }}>{shopItems.length} basket line(s) · latest observed subtotal KES {shopBranch?.totalKes.toLocaleString()}</p></div>
-        <button className="btn btn-ready" style={{ width: "100%", justifyContent: "center" }} onClick={() => setDelStage("idle")}>Edit request draft</button>
       </motion.div>
     )}
   </AnimatePresence>

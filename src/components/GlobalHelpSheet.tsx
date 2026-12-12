@@ -1,5 +1,8 @@
 import { motion, AnimatePresence } from "framer-motion";
-import { HelpCircle, X } from "lucide-react";
+import { HelpCircle, X, MapPin, CreditCard, ShoppingCart, Car, Bus, Search, Gamepad2, Compass, Signpost, TrainFront, Lock, Wallet, Tag, Bike, Medal, Music, Palette, Plus, Plane, Trophy, TriangleAlert } from "lucide-react";
+import type { ElementType } from "react";
+
+const ICONS: Record<string, ElementType> = { "📍": MapPin, "💳": CreditCard, "🛒": ShoppingCart, "🚗": Car, "🚌": Bus, "🔍": Search, "🎮": Gamepad2, "🧭": Compass, "🚏": Signpost, "🚂": TrainFront, "🔒": Lock, "💰": Wallet, "🏷️": Tag, "🏍️": Bike, "🏅": Medal, "🎶": Music, "🎨": Palette, "➕": Plus, "✈️": Plane, "⚽": Trophy, "⚠️": TriangleAlert };
 import { useHelp, PAGE_HELP } from "@/lib/help";
 
 export default function GlobalHelpSheet() {
@@ -45,7 +48,7 @@ export default function GlobalHelpSheet() {
                   style={{ display: "flex", gap: 12, padding: "10px 12px", borderRadius: 14, background: "var(--glass)", border: "1px solid var(--border2)" }}
                 >
                   <div style={{ width: 36, height: 36, borderRadius: 10, background: "rgba(217,119,6,.1)", border: "1px solid rgba(217,119,6,.2)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.1rem", flexShrink: 0 }}>
-                    {s.icon}
+                    {(() => { const Icon = ICONS[s.icon] ?? HelpCircle; return <Icon size={18} style={{ color: "var(--ready)" }} />; })()}
                   </div>
                   <div>
                     <p style={{ fontWeight: 700, fontSize: ".78rem", marginBottom: 3 }}>{s.heading}</p>

@@ -50,3 +50,24 @@ revoke all on function public.my_spendable_points() from public, anon;
 grant execute on function public.my_spendable_points() to authenticated;
 
 -- To approve a receipt: Table Editor > receipt_submissions > set status = approved and points_awarded = 50 (or whatever you decide).
+
+-- Tour van requests from clients (the "Book a tour van" form on Local and Explore).
+-- Tour operators and the Ma3 team read these in the Table Editor (or a future operator page).
+create table if not exists public.tour_requests (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  destination text not null,
+  travel_date date not null,
+  people integer not null default 2 check (people between 1 and 80),
+  budget_kes integer,
+  phone text not null,
+  note text,
+  status text not null default 'open' check (status in ('open','matched','closed')),
+  created_at timestamptz not null default now()
+);
+alter table public.tour_requests enable row level security;
+grant select, insert on public.tour_requests to authenticated;
+drop policy if exists "Own tour requests: read" on public.tour_requests;
+drop policy if exists "Own tour requests: add" on public.tour_requests;
+create policy "Own tour requests: read" on public.tour_requests for select to authenticated using (user_id = auth.uid());
+create policy "Own tour requests: add" on public.tour_requests for insert to authenticated with check (user_id = auth.uid());

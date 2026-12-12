@@ -55,10 +55,10 @@ html, body { margin:0; padding:0; background:var(--ink); color:var(--white);
   border-bottom:1px solid var(--border2);
   display:flex; align-items:center; justify-content:center; padding:0 1rem; }
 .app-logo { font-family:var(--font-display); font-size:1.4rem; font-weight:900; letter-spacing:-.02em;
-  display:flex; align-items:center; gap:1px; }
+  display:flex; align-items:center; justify-content:center; gap:1px; line-height:1; }
 .logo-3 { color:var(--ready); display:inline-block; transform-origin:center 60%; }
 .logo-sub { font-size:.46rem; font-weight:400; letter-spacing:.18em; text-transform:uppercase;
-  color:var(--muted); display:block; margin-top:-3px; }
+  color:var(--muted); display:block; margin-top:2px; padding-left:.18em; text-align:center; }
 .token-pill { display:flex; align-items:center; gap:5px;
   background:rgba(217,119,6,.1); border:1px solid rgba(217,119,6,.25);
   border-radius:99px; padding:4px 11px; font-family:var(--font-mono);
@@ -194,18 +194,13 @@ label { font-size:.56rem; font-weight:700; letter-spacing:.18em; text-transform:
   .bpanel, .led-edge { animation: none; --led: #d97706; }
 }
 
-/* Top 3 tabs: all identical. The page sets one state colour on the nav (data-tone). */
-.page-tabs { --tone: var(--stop); }
-.page-tabs[data-tone="go"]    { --tone: var(--go); }
-.page-tabs[data-tone="ready"] { --tone: var(--ready); }
-.page-tabs[data-tone="stop"]  { --tone: var(--stop); }
-.page-tab { color: #fff; border-color: color-mix(in srgb, var(--tone) 60%, transparent); background: color-mix(in srgb, var(--tone) 9%, rgba(8,8,16,.82));
-  box-shadow: 0 0 10px color-mix(in srgb, var(--tone) 28%, transparent), 0 2px 10px rgba(0,0,0,.35); }
-.page-tab svg { color: var(--tone); }
-.page-tab.active { color: #fff; background: color-mix(in srgb, var(--tone) 28%, rgba(8,8,16,.8)); border-color: var(--tone);
-  box-shadow: 0 0 14px color-mix(in srgb, var(--tone) 55%, transparent), inset 0 0 8px color-mix(in srgb, var(--tone) 22%, transparent); transition: background .3s, border-color .3s, box-shadow .3s; }
-.page-tab.active svg { color: var(--tone); }
-.page-tab.active::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--tone); box-shadow: 0 0 8px var(--tone); flex-shrink: 0; }
+/* Top 3 tabs: neutral until tapped. The tapped tab turns red. */
+.page-tab { color: #e8eaf2; border-color: rgba(255,255,255,.16); background: rgba(8,8,16,.78); box-shadow: 0 2px 10px rgba(0,0,0,.35); }
+.page-tab svg { color: #9aa3b8; }
+.page-tab.active { color: #fff; background: rgba(239,68,68,.22); border-color: var(--stop);
+  box-shadow: 0 0 14px rgba(239,68,68,.5), inset 0 0 8px rgba(239,68,68,.2); transition: background .3s, border-color .3s, box-shadow .3s; }
+.page-tab.active svg { color: var(--stop); }
+.page-tab.active::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--stop); box-shadow: 0 0 8px var(--stop); flex-shrink: 0; }
 
 /* ───────── Matatu-front wallet ───────── */
 .mw-screen { position: fixed; inset: 0; z-index: 1500; background: #000; animation: mw-pop .38s cubic-bezier(.2,.9,.3,1.15); display: grid; place-items: center; overflow: hidden; }
@@ -660,3 +655,30 @@ html, body, #root, .bottom-nav, .bn, .page-tabs, .page-tabs *, .top-bar, header,
 .bottom-nav:not(.bottom-nav-solid) .bn-home .bn-lbl { display: block; font-size: .5rem; font-weight: 800; color: #fff; text-shadow: 0 1px 4px #000, 0 0 8px rgba(0,0,0,.9); }
 .bottom-nav:not(.bottom-nav-solid) .bn-home.on .bn-lbl { color: #ff6b6b; }
 .bottom-nav-solid .bn-home .bn-lbl { display: block; }
+
+/* ───────── Opening animation and page-change spin ───────── */
+@property --sw { syntax: "<number>"; inherits: false; initial-value: 0; }
+.ld-logo { display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-size: 5rem; font-weight: 900; letter-spacing: -.03em; line-height: 1; color: var(--white); perspective: 600px; }
+.ld-3 { position: relative; display: inline-block; transform-origin: 50% 58%; animation: ld-turn 3.6s cubic-bezier(.45,.05,.3,1) .3s both; }
+.ld-base { color: rgba(255,255,255,.1); }
+.ld-fill { position: absolute; inset: 0; color: transparent; background: conic-gradient(from 0deg at 50% 58%, var(--stop) 0deg 120deg, var(--ready) 120deg 240deg, var(--go) 240deg 360deg); -webkit-background-clip: text; background-clip: text;
+  -webkit-mask-image: conic-gradient(from 0deg at 50% 58%, #000 calc(var(--sw) * 1deg), transparent 0); mask-image: conic-gradient(from 0deg at 50% 58%, #000 calc(var(--sw) * 1deg), transparent 0); animation: ld-sweep 3.6s linear .3s both; }
+@keyframes ld-sweep { from { --sw: 0; } to { --sw: 360; } }
+@keyframes ld-turn { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+.ld-bar { height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, var(--stop) 0 33.3%, var(--ready) 33.3% 66.6%, var(--go) 66.6%); animation: ld-bar 3.9s linear .3s forwards; }
+@keyframes ld-bar { to { width: 100%; } }
+.ld-words { position: absolute; bottom: 30px; display: flex; gap: 14px; font-size: .72rem; font-weight: 800; letter-spacing: .25em; text-transform: uppercase; }
+.ld-words span { opacity: 0; animation: ld-word 1.2s ease both; }
+@keyframes ld-word { 0% { opacity: 0; transform: translateY(6px); } 30%, 100% { opacity: 1; transform: none; } }
+.app-logo { perspective: 320px; }
+.logo-3-spin { animation: logo-tri .95s ease-in-out both; }
+@keyframes logo-tri {
+  0% { transform: rotateY(0); color: var(--stop); }
+  30% { transform: rotateY(360deg); color: var(--stop); }
+  31% { color: var(--ready); }
+  63% { transform: rotateY(720deg); color: var(--ready); }
+  64% { color: var(--go); }
+  95% { transform: rotateY(1080deg); color: var(--go); }
+  100% { transform: rotateY(1080deg); color: var(--ready); }
+}
+@media (prefers-reduced-motion: reduce) { .logo-3-spin, .ld-3, .ld-fill { animation-duration: .01s; } }

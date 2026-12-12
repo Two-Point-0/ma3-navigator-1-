@@ -2,7 +2,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { Switch, Route, Router as WouterRouter, Link, useLocation } from "wouter";
 import { Toaster, toast } from "sonner";
 import { motion } from "framer-motion";
-import { Bus, Car, Plane, Home, Store, MapPin, Gamepad2, Bell, HelpCircle, Navigation } from "lucide-react";
+import { Bus, Car, Plane, Home, Store, MapPin, Gamepad2, HelpCircle, Navigation } from "lucide-react";
 import { Suspense, lazy, useState, useEffect } from "react";
 import SeoAndConsent from "@/components/SeoAndConsent";
 import { WalletProvider } from "@/lib/wallet";
@@ -47,7 +47,7 @@ function TopBar() {
 
   useEffect(() => {
     setSpin(true);
-    const t = setTimeout(() => setSpin(false), 800);
+    const t = setTimeout(() => setSpin(false), 1000);
     setCurrentPath(location);
     return () => clearTimeout(t);
   }, [location]);
@@ -57,22 +57,13 @@ function TopBar() {
       <div style={{ textAlign: "center" }}>
         <div className="app-logo">
           <span style={{ color: "var(--white)" }}>Ma</span>
-          <motion.span
-            className="logo-3"
-            animate={spin ? { rotate: 360 } : { rotate: 0 }}
-            transition={{ duration: 0.7, ease: [0.34, 1.56, 0.64, 1] }}
-          >
-            3
-          </motion.span>
+          <span className={`logo-3${spin ? " logo-3-spin" : ""}`}>3</span>
         </div>
         <span className="logo-sub">Move · Market · Mirth</span>
       </div>
       <div style={{ position: "absolute", right: "1.1rem", display: "flex", alignItems: "center", gap: 8 }}>
         <div className="icon-btn" onClick={() => setHelpOpen(true)} title="Help">
           <HelpCircle size={16} />
-        </div>
-        <div className="icon-btn" onClick={() => toast("Notifications coming soon!")}>
-          <Bell size={16} />
         </div>
       </div>
     </div>
@@ -105,64 +96,21 @@ function BottomNav() {
 }
 
 function Loader() {
-  const [phase, setPhase] = useState(0);
   const [done, setDone] = useState(false);
+  const [fade, setFade] = useState(false);
   useEffect(() => {
-    const t1 = setTimeout(() => setPhase(1), 100);
-    const t2 = setTimeout(() => setPhase(2), 1400);
-    const t3 = setTimeout(() => setDone(true), 3000);
-    return () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); };
+    const t1 = setTimeout(() => setFade(true), 4700);
+    const t2 = setTimeout(() => setDone(true), 5300);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
   }, []);
-
   if (done) return null;
-
   return (
-    <div style={{
-      position: "fixed", inset: 0, zIndex: 20000, background: "var(--ink)",
-      display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
-      transition: "opacity .6s, visibility .6s",
-    }}>
-      <div style={{ position: "relative", height: 100, display: "flex", alignItems: "center", justifyContent: "center", width: "100%" }}>
-        <motion.div
-          initial={{ opacity: 1, scale: 1 }}
-          animate={phase >= 1 ? { opacity: 0, scale: 1.2 } : {}}
-          style={{ position: "absolute", fontFamily: "var(--font-display)", fontSize: "3.2rem", fontWeight: 900, letterSpacing: "-.03em", color: "var(--white)", whiteSpace: "nowrap" }}
-        >
-          Ma<span style={{ color: "var(--muted2)" }}>thr</span><span style={{ color: "var(--gold)" }}>ee</span>
-        </motion.div>
-        <motion.div
-          initial={{ opacity: 0, scale: 0.7 }}
-          animate={phase >= 1 ? { opacity: 1, scale: 1 } : {}}
-          style={{ position: "absolute", fontFamily: "var(--font-display)", fontSize: "3.2rem", fontWeight: 900, letterSpacing: "-.03em", color: "var(--white)", whiteSpace: "nowrap" }}
-        >
-          Ma<motion.span
-            animate={phase >= 2 ? { rotate: 360 } : {}}
-            transition={{ duration: 0.8, ease: [0.34, 1.56, 0.64, 1] }}
-            style={{ color: phase >= 2 ? "var(--go)" : phase >= 1 ? "var(--ready)" : "var(--stop)", display: "inline-block", transformOrigin: "center 60%" }}
-          >3</motion.span>
-        </motion.div>
+    <div style={{ position: "fixed", inset: 0, zIndex: 20000, background: "var(--ink)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", opacity: fade ? 0 : 1, transition: "opacity .6s" }}>
+      <div className="ld-logo"><span className="ld-ma">Ma</span><span className="ld-3"><span className="ld-base">3</span><span className="ld-fill">3</span></span></div>
+      <div style={{ width: 170, height: 3, background: "var(--glass2)", borderRadius: 99, marginTop: "1.4rem", overflow: "hidden" }}>
+        <div className="ld-bar" />
       </div>
-      <div style={{ width: 160, height: 3, background: "var(--glass2)", borderRadius: 99, marginTop: "1.2rem", overflow: "hidden" }}>
-        <motion.div
-          initial={{ width: "0%" }}
-          animate={{ width: "100%" }}
-          transition={{ duration: 2.6, ease: "easeInOut" }}
-          style={{ height: "100%", background: "linear-gradient(90deg,var(--stop),var(--ready),var(--go))", borderRadius: 99 }}
-        />
-      </div>
-      <div style={{ position: "absolute", bottom: 28, display: "flex", gap: 12, alignItems: "center" }}>
-        {["Move", "·", "Market", "·", "Mirth"].map((w, i) => (
-          <motion.span
-            key={i}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: [0, 1, 1, 0] }}
-            transition={{ duration: 2.6, times: [0, 0.15, 0.85, 1], delay: i * 0.3 }}
-            style={{ fontSize: ".72rem", fontWeight: 700, letterSpacing: ".25em", textTransform: "uppercase", whiteSpace: "nowrap" }}
-          >
-            {w}
-          </motion.span>
-        ))}
-      </div>
+      <div className="ld-words">{["Move", "Market", "Mirth"].map((w, i) => <span key={w} style={{ animationDelay: `${0.4 + i * 1.2}s`, color: ["var(--stop)", "var(--ready)", "var(--go)"][i] }}>{w}</span>)}</div>
     </div>
   );
 }

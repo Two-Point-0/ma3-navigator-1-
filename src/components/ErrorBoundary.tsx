@@ -1,3 +1,4 @@
+import { TriangleAlert } from "lucide-react";
 import { Component, ReactNode } from "react";
 
 interface Props { children: ReactNode }
@@ -26,7 +27,7 @@ export default class ErrorBoundary extends Component<Props, State> {
           background: "#0a0a14", color: "#f0ede8", fontFamily: "system-ui, sans-serif",
           textAlign: "center", gap: 12,
         }}>
-          <div style={{ fontSize: "2.5rem" }}>⚠️</div>
+          <TriangleAlert size={40} style={{ color: "var(--ready)" }} />
           <h1 style={{ fontSize: "1.2rem", fontWeight: 800 }}>Something went wrong</h1>
           <p style={{ fontSize: ".85rem", color: "#9a96a8", maxWidth: 420 }}>
             The app hit an error while loading. Try refreshing — if it keeps happening, check the browser console (F12) for details.

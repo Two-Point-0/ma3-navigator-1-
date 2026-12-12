@@ -76,6 +76,12 @@ async function fetchPrices(ids: string[]): Promise<Map<string, Price[]>> {
 }
 
 /** Paste a shopping list. The app finds each item, then totals the WHOLE list at each single supermarket branch. Items are never split across shops. */
+const STORE_COLORS: [string, string][] = [["naivas", "#ef4444"], ["quickmart", "#22c55e"], ["carrefour", "#3b82f6"], ["chandarana", "#a855f7"], ["cleanshelf", "#f59e0b"], ["tuskys", "#ec4899"], ["eastmatt", "#14b8a6"]];
+/** A steady colour for each supermarket name, so new chains added later also get one. */
+function storeColor(name: string) {
+  const known = STORE_COLORS.find(([key]) => name.toLowerCase().includes(key)); if (known) return known[1];
+  const hue = [...name].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 0); return `hsl(${hue} 70% 62%)`;
+}
 export default function ListCompare({ userLocation, requestLocation, locating, onResults, onChoose, seed, onSeedUsed }: {
   onSeedUsed?: () => void;
   seed?: { text: string; tier: Tier; key: number } | null;
@@ -244,11 +250,14 @@ export default function ListCompare({ userLocation, requestLocation, locating, o
         <button className={`btn ${ignoreDistance ? "btn-ready" : "btn-ghost"}`} style={{ padding: "6px 10px", fontSize: ".6rem" }} onClick={() => setIgnoreDistance(true)}>Cheapest overall</button>
         <button className={`btn ${!ignoreDistance ? "btn-ready" : "btn-ghost"}`} style={{ padding: "6px 10px", fontSize: ".6rem" }} onClick={() => { setIgnoreDistance(false); if (!userLocation) requestLocation(); }} disabled={locating}><LocateFixed size={11} /> {locating ? "Finding you…" : "Nearest to me"}</button>
       </div>
-      {chains.length > 1 && <div style={{ position: "sticky", top: 34, zIndex: 3, background: "rgba(12,14,24,.9)", padding: "6px 0", margin: "6px 0 2px" }}>
-        <small style={{ color: "var(--muted2)", fontSize: ".56rem" }}>Supermarkets (tap one, or All to compare every chain)</small>
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 5 }}>
-          {["all", ...chains.map(option => option.store)].map(name => <button key={name} type="button" className={`pill${chain === name ? " on" : ""}`} onClick={() => setChain(name)}>{name === "all" ? `All ${chains.length}` : name}</button>)}
-        </div>
+      {chains.length > 1 && <div style={{ display: "grid", gap: 5, margin: "8px 0 6px" }}>
+        <small style={{ color: "var(--muted2)", fontSize: ".56rem" }}>Choose supermarkets</small>
+        <button type="button" onClick={() => setChain("all")} aria-pressed={chain === "all"} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "9px 11px", borderRadius: 11, cursor: "pointer", color: "var(--white)", background: chain === "all" ? "rgba(255,255,255,.14)" : "var(--glass)", border: `1.5px solid ${chain === "all" ? "var(--white)" : "var(--border2)"}` }}>
+          <b style={{ fontSize: ".72rem" }}>All {chains.length} supermarkets</b><small style={{ color: "var(--muted2)", fontSize: ".58rem" }}>compares every chain, shows the best 3</small></button>
+        {chains.map(option => { const color = storeColor(option.store), on = chain === option.store; return <button key={option.store} type="button" onClick={() => setChain(option.store)} aria-pressed={on}
+          style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "9px 11px", borderRadius: 11, cursor: "pointer", background: on ? `${color}2e` : "var(--glass)", border: `1.5px solid ${on ? color : "var(--border2)"}` }}>
+          <b style={{ fontSize: ".74rem", color }}>{option.store}</b>
+          <small style={{ color: "var(--muted2)", fontSize: ".58rem" }}>{option.complete ? `from KES ${Math.round(option.totalKes).toLocaleString()}` : "some items missing"}</small></button>; })}
       </div>}
       <p className="sec-label">{complete.length ? `${chain === "all" ? "3 best stores" : `Best ${chain} branches`} for your whole list${!ignoreDistance && userLocation ? " (nearest)" : ""}` : "No single store has everything"}</p>
       {!complete.length && <p style={{ color: "var(--muted2)", fontSize: ".61rem", lineHeight: 1.45 }}>No branch prices every item. These are the closest. Try swapping an item.</p>}
@@ -314,7 +323,7 @@ function CompareTable({ options, stars, rows, excluded, toggle, onClose }: { opt
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}><b style={{ fontSize: ".8rem" }}>Item by item</b><button className="icon-btn" aria-label="Close" onClick={onClose}><X size={15} /></button></div>
       <p style={{ fontSize: ".58rem", color: "var(--muted2)", lineHeight: 1.5, margin: "0 0 8px" }}><span style={{ background: GREEN, padding: "1px 6px", borderRadius: 5 }}>cheapest</span> <span style={{ background: RED, padding: "1px 6px", borderRadius: 5 }}>dearest</span> <span style={{ background: AMBER, padding: "1px 6px", borderRadius: 5 }}>same price</span> &nbsp;Tap × to leave a product out and see the new totals.</p>
       <div style={{ overflow: "auto", minHeight: 0, flex: 1, overscrollBehavior: "contain" }}><table style={{ width: "100%", borderCollapse: "collapse", fontSize: ".62rem" }}>
-        <thead><tr><th style={{ textAlign: "left", padding: "6px 6px", position: "sticky", left: 0, top: 0, zIndex: 3, background: "#0a0e1c" }}>Product</th>{options.map(option => <th key={option.key} style={{ padding: "6px 6px", textAlign: "right", verticalAlign: "bottom", position: "sticky", top: 0, zIndex: 2, background: "#0a0e1c" }}><b>{stars.has(option.key) ? "★ " : ""}{option.store}</b><small style={{ display: "block", color: "var(--muted2)", fontWeight: 500 }}>{option.branchName}</small></th>)}</tr></thead>
+        <thead><tr><th style={{ textAlign: "left", padding: "6px 6px", position: "sticky", left: 0, top: 0, zIndex: 3, background: "#0a0e1c" }}>Product</th>{options.map(option => <th key={option.key} style={{ padding: "6px 6px", textAlign: "right", verticalAlign: "bottom", position: "sticky", top: 0, zIndex: 2, background: "#0a0e1c" }}><b style={{ color: storeColor(option.store) }}>{stars.has(option.key) ? "★ " : ""}{option.store}</b><small style={{ display: "block", color: "var(--muted2)", fontWeight: 500 }}>{option.branchName}</small></th>)}</tr></thead>
         <tbody>{rows.map((row, index) => {
           const product = row.candidates[row.picked]; const skip = excluded.has(index);
           const values = options.map(option => { const line = option.lines[index]; return line && line.each !== null ? line.each * row.qty : null; });

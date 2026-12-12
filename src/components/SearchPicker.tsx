@@ -46,7 +46,8 @@ export default function SearchPicker({ label, placeholder, items, value, onPick,
           <Search size={13} style={{ position: "absolute", left: 11, top: "50%", transform: "translateY(-50%)", color: "var(--ready)" }} />
           <input ref={inputRef} className="finput" style={{ paddingLeft: 32, width: "100%" }} placeholder={placeholder} value={q} onChange={e => setQ(e.target.value)} />
         </div>
-        <div style={{ overflowY: "auto", display: "grid", gap: 2, minHeight: 0 }}>
+        <p style={{ margin: "0 2px 6px", fontSize: ".58rem", color: "var(--muted2)" }}>{needType && !q.trim() ? `${items.length} options` : q.trim() ? `${shown.length} of ${items.length} match` : `${items.length} options`}</p>
+        <div style={{ overflowY: "auto", display: "grid", gap: 2, minHeight: 0, overscrollBehavior: "contain" }}>
           {shown.map(item => <button key={item.id} type="button" onClick={() => { onPick(item.id); setOpen(false); }}
             style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 6px", background: item.id === value ? "rgba(239,68,68,.14)" : "transparent", border: 0, borderBottom: "1px solid var(--border)", color: "var(--white)", textAlign: "left", cursor: "pointer" }}>
             <span style={{ flex: 1, fontSize: ".7rem" }}>{item.label}</span>{item.sub && <small style={{ color: "var(--muted2)", fontSize: ".56rem" }}>{item.sub}</small>}

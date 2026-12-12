@@ -507,6 +507,16 @@ export default function Ma3Page() {
     } catch { sessionStorage.removeItem("ma3_destination"); }
   }, []);
 
+  // Coming from Ride (Compare with Ma3): open the matatu route that follows the same road, drawn with its vehicles.
+  useEffect(() => {
+    if (!mapReady) return;
+    const id = sessionStorage.getItem("ma3_select_route");
+    if (!id) return;
+    sessionStorage.removeItem("ma3_select_route");
+    const route = ROUTES.find(item => item.id === id);
+    if (route) { setPanel("search"); selectRoute(route); setPanelMinimized(false); }
+  }, [mapReady]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const selectStopFromSearch = (stop: StopMatch) => {
     setQuery(stop.name);
     setMapCenter([stop.lat, stop.lon]);

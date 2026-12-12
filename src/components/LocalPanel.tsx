@@ -4,7 +4,7 @@ import { hideSheets, showSheets } from "@/lib/useSheet";
 import { Link, useLocation } from "wouter";
 import maplibregl from "maplibre-gl";
 import { toast } from "sonner";
-import { ArrowLeft, Bus, Car, Check, ImagePlus, LocateFixed, MapPin, MessageCircle, Navigation, Phone, Pencil, PlusCircle, Search, Sparkles, Store, Trash2, X } from "lucide-react";
+import { ArrowLeft, Bus, Car, Check, ImagePlus, LocateFixed, MapPin, MessageCircle, Navigation, Phone, Pencil, PlusCircle, Search, Sparkles, Store, Trash2, Truck, X } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { useAuthContext } from "@/context/AuthContext";
 import { APP_MODE } from "@/lib/appMode";
@@ -21,7 +21,7 @@ type Business = {
   address: string | null; latitude: number; longitude: number; image_paths: string[]; distance_km?: number | null;
   status?: string; paid_until?: string | null; owner_id?: string; tagline?: string | null; hours?: string | null; website?: string | null;
 };
-type Mode = "choose" | "shop" | "register" | "mine";
+type Mode = "choose" | "shop" | "register" | "mine" | "request";
 type Coords = { latitude: number; longitude: number };
 
 const imageUrl = (path: string) => supabase!.storage.from("business-images").getPublicUrl(path).data.publicUrl;
@@ -105,7 +105,7 @@ function LocalPanelInner({ map, userLocation, requestLocation, fixedCategory, se
   };
   useEffect(() => { if (mode === "mine") void loadMine(); }, [mode, signedIn, isAdmin, adminAll, tick]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const blank = { name: "", category: fixedCategory ?? "mboga", description: "", services: "", phone: "", whatsapp: "", address: "", licence: "" };
+  const blank = { name: "", category: fixedCategory ?? "mboga", description: "", services: "", phone: "", whatsapp: "", address: "", licence: "", website: "" };
   const [form, setForm] = useState(blank);
   const [spot, setSpot] = useState<Coords | null>(null);
   const [photos, setPhotos] = useState<File[]>([]);
@@ -153,7 +153,7 @@ function LocalPanelInner({ map, userLocation, requestLocation, fixedCategory, se
       }
       const { error } = await supabase.from("local_businesses").insert({
         id, name: form.name.trim(), category: form.category, description: form.description.trim(), phone, whatsapp: form.whatsapp ? cleanPhone(form.whatsapp) : null,
-        services: form.services.split(",").map(item => item.trim()).filter(Boolean).slice(0, 20), address: form.address.trim() || null, licence_no: needsLicence ? form.licence.trim() : null,
+        services: form.services.split(",").map(item => item.trim()).filter(Boolean).slice(0, 20), address: form.address.trim() || null, website: form.website.trim() ? (/^https?:\/\//i.test(form.website.trim()) ? form.website.trim() : `https://${form.website.trim()}`) : null, licence_no: needsLicence ? form.licence.trim() : null,
         latitude: spot.latitude, longitude: spot.longitude, image_paths: paths });
       if (error) throw new Error(error.message);
       toast.success("Business saved. Pay the listing fee to make it visible.");
@@ -203,8 +203,13 @@ function LocalPanelInner({ map, userLocation, requestLocation, fixedCategory, se
       <Search size={22} style={{ color: "var(--ready)" }} /><span><b style={{ display: "block", fontSize: ".8rem" }}>{fixedCategory === "tours" ? "Find a tour experience" : "Shop"}</b><small style={{ color: "var(--muted2)" }}>{fixedCategory === "tours" ? "Search tours, guides, lodges and visitor activities" : "Find local traders and services near you"}</small></span></button>
     <button className="card" style={{ padding: 14, textAlign: "left", color: "var(--white)", cursor: "pointer", display: "flex", gap: 12, alignItems: "center" }} onClick={() => setMode("register")}>
       <Store size={22} style={{ color: "var(--go)" }} /><span><b style={{ display: "block", fontSize: ".8rem" }}>{fixedCategory === "tours" ? "Register your tour business" : "Register your business"}</b><small style={{ color: "var(--muted2)" }}>{fixedCategory === "tours" ? `For tour operators and guides only. Your page (photos, itinerary, prices, bookings) costs KES ${feeFor("tours")} per month.` : "Pin it on the map with photos and a one-page listing. You can register more than one."}</small></span></button>
+    {(fixedCategory === "tours" || !fixedCategory) && <button className="card" style={{ padding: 14, textAlign: "left", color: "var(--white)", cursor: "pointer", display: "flex", gap: 12, alignItems: "center" }} onClick={() => { if (!fixedCategory) setCategory("tours"); setMode(fixedCategory ? "request" : "shop"); }}>
+      <Truck size={22} style={{ color: "var(--ready)" }} /><span><b style={{ display: "block", fontSize: ".8rem" }}>{fixedCategory === "tours" ? "Book a tour van" : "Tours and tour vans"}</b><small style={{ color: "var(--muted2)" }}>{fixedCategory === "tours" ? "Tell operators where, when and how many are travelling" : "Find safari vans and tour operators, or register yours"}</small></span></button>}
     {signedIn && <button className="btn btn-ghost" style={{ justifyContent: "center", padding: 9, fontSize: ".66rem" }} onClick={() => setMode("mine")}>My businesses</button>}
   </div>;
+
+  // ---- request a tour van ----
+  if (mode === "request") return <TourRequest onBack={() => setMode("choose")} signedIn={signedIn} />;
 
   // ---- shop: business page ----
   if (mode === "shop" && selected) {
@@ -222,10 +227,8 @@ function LocalPanelInner({ map, userLocation, requestLocation, fixedCategory, se
     {back("choose")}
     <div style={{ position: "relative" }}><Search size={13} style={{ position: "absolute", left: 11, top: "50%", transform: "translateY(-50%)", color: "var(--ready)" }} />
       <input className="finput" style={{ paddingLeft: 32 }} placeholder={fixedCategory === "tours" ? "Search tours, guides, parks, activities…" : "Search local traders and services…"} value={query} onChange={event => setQuery(event.target.value)} /></div>
-    {!fixedCategory && <div style={{ display: "flex", gap: 6, overflowX: "auto", padding: "8px 0" }}>
-      <button className={`btn ${category === "" ? "btn-ready" : "btn-ghost"}`} style={{ padding: "5px 11px", fontSize: ".6rem", flexShrink: 0 }} onClick={() => setCategory("")}>All</button>
-      {LOCAL_CATEGORIES.map(({ id, label, Icon }) => <button key={id} className={`btn ${category === id ? "btn-ready" : "btn-ghost"}`} style={{ padding: "5px 11px", fontSize: ".6rem", flexShrink: 0 }} onClick={() => setCategory(category === id ? "" : id)}><Icon size={12} /> {label.split(" / ")[0]}</button>)}
-    </div>}
+    {!fixedCategory && <div style={{ padding: "8px 0" }}><SearchPicker label="Category" title="Choose a category" placeholder="All categories" items={[{ id: "", label: "All categories" }, ...LOCAL_CATEGORIES.map(item => ({ id: item.id, label: item.label }))]} value={category} onPick={setCategory} /></div>}
+    {(fixedCategory === "tours" || category === "tours") && <button className="btn btn-go" style={{ width: "100%", justifyContent: "center", padding: 9, fontSize: ".66rem", marginBottom: 8 }} onClick={() => setMode("request")}><Truck size={13} /> Request a tour van</button>}
     <button className="btn btn-ghost" style={{ padding: "6px 10px", fontSize: ".6rem", marginBottom: 8 }} onClick={requestLocation}><LocateFixed size={12} /> {userLocation ? "Nearest first (location on)" : "Use my location to sort by nearest"}</button>
     {results === null && <p style={{ fontSize: ".64rem", color: "var(--muted2)", lineHeight: 1.5 }}>Type what you need, or tap a category. Matching businesses appear on the map.</p>}
     {searching && <p style={{ fontSize: ".62rem", color: "var(--muted2)" }}>Searching…</p>}
@@ -269,6 +272,7 @@ function LocalPanelInner({ map, userLocation, requestLocation, fixedCategory, se
       <input className="finput" inputMode="tel" placeholder="Phone (07…)" value={form.phone} onChange={event => set("phone", event.target.value)} />
       <input className="finput" style={{ marginTop: 7 }} inputMode="tel" placeholder="WhatsApp (optional, if different)" value={form.whatsapp} onChange={event => set("whatsapp", event.target.value)} />
       {(form.category === "tours" || form.category === "transport") && <input className="finput" style={{ marginTop: 7 }} placeholder="Licence number (TRA tour licence or NTSA/PSV)" value={form.licence} maxLength={40} onChange={event => set("licence", event.target.value)} />}
+      <input className="finput" style={{ marginTop: 7 }} inputMode="url" placeholder="Your website or social page link (optional)" value={form.website} maxLength={200} onChange={event => set("website", event.target.value)} />
       <input className="finput" style={{ marginTop: 7 }} placeholder="Landmark (e.g. next to Total petrol station)" value={form.address} maxLength={160} onChange={event => set("address", event.target.value)} />
       <p className="sec-label" style={{ marginTop: 12 }}>Pin your location</p>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 7 }}>
@@ -293,4 +297,40 @@ export default function LocalPanel(props: PanelProps) {
     <LocalPanelInner {...props} setEditing={setEditing} tick={tick} />
     {editing && <BusinessEditor business={editing} onClose={() => setEditing(null)} onSaved={() => setTick(value => value + 1)} />}
   </>;
+}
+
+/** A client asks for a tour van. Operators and the Ma3 team see it in the tour_requests table. */
+function TourRequest({ onBack, signedIn }: { onBack: () => void; signedIn: boolean }) {
+  const [f, setF] = useState({ where: "", date: "", people: "2", budget: "", phone: "", note: "" });
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const set = (k: keyof typeof f, v: string) => setF(old => ({ ...old, [k]: v }));
+  const send = async () => {
+    if (!f.where.trim() || !f.date || f.phone.replace(/\D/g, "").length < 9) { toast("Add where you want to go, the date and your phone number."); return; }
+    if (!supabase || !isSupabaseConfigured) { toast("The server is not connected yet."); return; }
+    setBusy(true);
+    try {
+      let user = (await supabase.auth.getUser()).data.user;
+      if (!user) { const { data, error } = await supabase.auth.signInAnonymously(); if (error) throw new Error("Please sign in first."); user = data.user; }
+      const { error } = await supabase.from("tour_requests").insert({ destination: f.where.trim(), travel_date: f.date, people: Math.max(1, Number(f.people) || 1), budget_kes: f.budget ? Number(f.budget) : null, phone: f.phone.trim(), note: f.note.trim() || null });
+      if (error) throw new Error(error.message);
+      setDone(true);
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Could not send the request."); }
+    finally { setBusy(false); }
+  };
+  void signedIn;
+  if (done) return <div className="card" style={{ padding: 14, textAlign: "center" }}><Check size={28} style={{ color: "var(--go)" }} /><b style={{ display: "block", margin: "6px 0 4px" }}>Request sent</b><p style={{ fontSize: ".65rem", color: "var(--muted2)", lineHeight: 1.5 }}>Tour operators will contact you on {f.phone}. You pay the operator directly, not through the app.</p><button className="btn btn-ready" style={{ marginTop: 10 }} onClick={onBack}>Done</button></div>;
+  return <div style={{ display: "grid", gap: 7 }}>
+    <button className="btn btn-ghost" style={{ padding: "5px 10px", fontSize: ".6rem", justifySelf: "start" }} onClick={onBack}><ArrowLeft size={12} /> Back</button>
+    <b style={{ fontSize: ".8rem" }}>Book a tour van</b>
+    <input className="finput" placeholder="Where do you want to go? (e.g. Maasai Mara, Amboseli, Naivasha)" value={f.where} onChange={e => set("where", e.target.value)} />
+    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 7 }}>
+      <label style={{ fontSize: ".58rem", color: "var(--muted2)", fontWeight: 700 }}>Travel date<input className="finput" type="date" value={f.date} min={new Date().toISOString().slice(0, 10)} onChange={e => set("date", e.target.value)} /></label>
+      <label style={{ fontSize: ".58rem", color: "var(--muted2)", fontWeight: 700 }}>People<input className="finput" type="number" inputMode="numeric" min={1} value={f.people} onChange={e => set("people", e.target.value)} /></label>
+    </div>
+    <input className="finput" type="number" inputMode="numeric" placeholder="Budget in KES (optional)" value={f.budget} onChange={e => set("budget", e.target.value)} />
+    <input className="finput" type="tel" inputMode="tel" placeholder="Your phone number" value={f.phone} onChange={e => set("phone", e.target.value)} onFocus={e => e.currentTarget.scrollIntoView({ block: "center", behavior: "smooth" })} />
+    <textarea className="finput" rows={3} placeholder="Anything else? Nights, van type, pickup place" value={f.note} onChange={e => set("note", e.target.value)} />
+    <button className="btn btn-ready" style={{ justifyContent: "center", padding: 11 }} disabled={busy} onClick={() => void send()}>{busy ? "Sending…" : "Send request to tour operators"}</button>
+  </div>;
 }

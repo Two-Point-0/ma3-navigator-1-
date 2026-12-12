@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { AnimatePresence, motion } from "framer-motion";
 import maplibregl from "maplibre-gl";
-import { MapPin, X, Box, Navigation, Search, Utensils, BedDouble, Landmark, Clock, Bus, Car, ArrowLeft, ExternalLink, Image as ImageIcon, DoorOpen } from "lucide-react";
+import SearchPicker from "@/components/SearchPicker";
+import LocalPanel from "@/components/LocalPanel";
+import { Truck, MapPin, X, Box, Navigation, Search, Utensils, BedDouble, Landmark, Clock, Bus, Car, ArrowLeft, ExternalLink, Image as ImageIcon, DoorOpen } from "lucide-react";
 import { toast } from "sonner";
 import MapLibreView, { MapLibreHandle } from "@/components/MapLibreView";
 import PageTabs, { TabTone } from "@/components/PageTabs";
@@ -70,6 +72,7 @@ function Row({ index, icon: Icon, title, sub, onClick }: { index: number; icon: 
 export default function ExplorePage() {
   const [, setLocation] = useLocation();
   const [tab, setTab] = useState<ExploreTab | null>(null);
+  const [toursOpen, setToursOpen] = useState(false);
   const [pois, setPois] = useState<BusinessPin[]>([]);
   const [feedStatus, setFeedStatus] = useState<FeedStatus>(isSupabaseConfigured ? "ready" : "disconnected");
   const [query, setQuery] = useState("");
@@ -208,7 +211,7 @@ export default function ExplorePage() {
   }
   const setSection = (value: string) => {
     const next = value as ExploreTab;
-    setTab(next); activeTab.current = next;
+    setTab(next); activeTab.current = next; setToursOpen(false);
     setQuery(""); setSubtype(null); setKind("all"); setPois([]); setSelectedPin(null); setSightEntry(null); setPosterRow(null); setPosterOpen(false);
     sheet.setSnap("half");
     if (mapInst.current) void loadViewport(mapInst.current);
@@ -291,8 +294,17 @@ export default function ExplorePage() {
             {poster && <button className="btn btn-go" style={{ width: "100%" }} onClick={() => setPosterOpen(true)}><ImageIcon size={14} /> Open poster</button>}
             {travelButtons}
           </div>
+        </> : tab === "places" && toursOpen ? <>
+          <button className="btn btn-ghost" style={{ padding: "5px 10px", fontSize: ".6rem", marginBottom: 9 }} onClick={() => setToursOpen(false)}><ArrowLeft size={12} /> Back to sights</button>
+          <LocalPanel map={mapInst.current} userLocation={null} requestLocation={() => toast("Use the Ride or Market page to share your location.")} fixedCategory="tours" />
         </> : tab === "places" ? <>
-          {!query.trim() && <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 8 }}>{KIND_CHIPS.map(chip => <button key={chip.id} className={`btn ${kind === chip.id ? "btn-ready" : "btn-ghost"}`} style={{ padding: "5px 11px", fontSize: ".62rem", flexShrink: 0, whiteSpace: "nowrap" }} onClick={() => setKind(chip.id)}>{chip.label}</button>)}</div>}
+          {!query.trim() && <>
+            <div style={{ paddingBottom: 8 }}><SearchPicker label="Type of sight" title="Choose a type of sight" placeholder="All sights" value={kind}
+              items={KIND_CHIPS.map(chip => ({ id: chip.id, label: chip.label, sub: `${chip.id === "all" ? SIGHTS.length : SIGHTS.filter(sight => sight.kind === chip.id).length} places` }))} onPick={id => setKind(id as SightKind | "all")} /></div>
+            <button className="card" style={{ width: "100%", padding: 12, marginBottom: 8, textAlign: "left", color: "var(--white)", cursor: "pointer", display: "flex", gap: 11, alignItems: "center" }} onClick={() => setToursOpen(true)}>
+              <Truck size={20} style={{ color: "var(--ready)" }} /><span><b style={{ display: "block", fontSize: ".74rem" }}>Tours and tour vans</b><small style={{ color: "var(--muted2)", fontSize: ".6rem" }}>Find operators, book a van, or register your tour business</small></span>
+            </button>
+          </>}
           <AnimatePresence mode="popLayout">
             {sightList.map((entry, index) => <Row key={entry.id} index={index} icon={KIND_ICON[entry.kind]} title={entry.name} sub={entry.gateName ? `Entrance · ${entry.county}` : `${KIND_LABEL[entry.kind]} · ${entry.county}`} onClick={() => pickSight(entry)} />)}
           </AnimatePresence>
@@ -304,9 +316,8 @@ export default function ExplorePage() {
             {!typeHits.length && !placeHits.length && <p style={{ color: "var(--muted2)", fontSize: ".64rem", padding: 8 }}>No match. Try the first letters of the name.</p>}
           </> : <>
             {subtypeChips.length > 0 ? <>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                {subtypeChips.map(([name, count]) => { const ChipIcon = placeIconFor(null, name); return <button key={name} className={`btn ${subtype === name ? "btn-ready" : "btn-ghost"}`} style={{ padding: "6px 11px", fontSize: ".62rem", whiteSpace: "nowrap", display: "inline-flex", gap: 5, alignItems: "center" }} onClick={() => setSubtype(subtype === name ? null : name)}><ChipIcon size={12} />{niceName(name)} · {count}</button>; })}
-              </div>
+              <SearchPicker label={tab === "food" ? "Kind of food place" : "Kind of place"} title={tab === "food" ? "Food places near the map" : "Places near the map"} placeholder="Choose a type to show on the map" value={subtype ?? ""}
+                items={subtypeChips.map(([name, count]) => ({ id: name, label: niceName(name), sub: `${count} nearby` }))} onPick={id => setSubtype(id || null)} />
               {subtype && <p style={{ fontSize: ".6rem", color: "var(--muted2)", marginTop: 8 }}>Showing {niceName(subtype)} on the map. Tap a pin for details.</p>}
             </> : <p style={{ color: "var(--muted2)", fontSize: ".66rem", lineHeight: 1.5 }}>{feedStatus === "zoom" ? "Zoom in on the map to see what is nearby." : "Move the map to an area to see the types of places there."}</p>}
           </>}

@@ -383,7 +383,7 @@ export default function MirthPage() {
   return <div className="page-wrap" style={{ position: "relative", minHeight: "calc(100dvh - var(--top-h))", paddingTop: "calc(var(--top-h) + 8px)" }}>
     <div style={{ position: "fixed", top: "var(--top-h)", left: 0, right: 0, bottom: 0, zIndex: 0 }}><MapLibreView ref={mirthMapRef} center={NAIROBI} zoom={10} height="100%" borderRadius={0} onLoad={setMirthMap} /></div>
     <div className="inner" style={{ position: "absolute", top: 10, left: 0, right: 0, zIndex: 20 }}>
-    <PageTabs title="Mirth" TitleIcon={Gamepad2} label="Mirth sections" active={section} tabs={TAB_OPTIONS} onChange={id => { setSection(id as Section); sheet.setSnap("full"); setSheetOpen(true); }} />
+    <PageTabs title="Mirth" TitleIcon={Gamepad2} label="Mirth sections" active={sheetOpen ? section : ""} tabs={TAB_OPTIONS} onChange={id => { setSection(id as Section); sheet.setSnap("full"); setSheetOpen(true); }} />
     </div>
 
     <AnimatePresence>{sheetOpen && <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", damping: 28, stiffness: 320 }} {...sheet.panelProps}>

@@ -278,9 +278,9 @@ export default function FlyPage() {
       <div style={{ marginTop: 7 }}><PageTabs title="Fly" TitleIcon={Plane} label="Travel sections" active={sheetOpen ? tab : ""} tabs={TABS} onChange={value => { setTab(value as FlyTab); sheet.setSnap("full"); setSelectedFlight(null); setSheetOpen(true); }} /></div>
     </div>
 
-    <section {...sheet.panelProps} style={{ ...sheet.panelProps.style, display: sheetOpen ? "flex" : "none", flexDirection: "column" }}>
-      <div className="bpanel-head" style={{ position: "sticky", top: 0, zIndex: 2, padding: "9px 14px 7px", background: "rgba(12,14,24,.58)" }}><button {...sheet.gripProps} /><div style={{ display: "flex", alignItems: "center", gap: 7 }}><b style={{ fontSize: ".76rem", flex: 1 }}>{tab === "sgr" ? "SGR route & departures" : `${tab === "domestic" ? "Domestic" : "International"} flight search`}</b><button className="icon-btn" aria-label="Change panel height" onClick={sheet.cycle}>{sheet.snap === "full" ? <ChevronDown size={14} /> : <ChevronUp size={14} />}</button><button className="icon-btn" aria-label="Close panel" onClick={() => setSheetOpen(false)}><X size={14} /></button></div></div>
-      <div style={{ padding: "0 14px 22px", maxWidth: 720, margin: "0 auto", width: "100%", flexShrink: 0 }}>
+    <section {...sheet.panelProps} style={{ ...sheet.panelProps.style, display: sheetOpen ? "flex" : "none", flexDirection: "column", overflowY: "hidden" }}>
+      <div className="bpanel-head" style={{ padding: "9px 14px 7px" }}><button {...sheet.gripProps} /><div style={{ display: "flex", alignItems: "center", gap: 7 }}><b style={{ fontSize: ".76rem", flex: 1 }}>{tab === "sgr" ? "SGR route & departures" : `${tab === "domestic" ? "Domestic" : "International"} flight search`}</b><button className="icon-btn" aria-label="Change panel height" onClick={sheet.cycle}>{sheet.snap === "full" ? <ChevronDown size={14} /> : <ChevronUp size={14} />}</button><button className="icon-btn" aria-label="Close panel" onClick={() => setSheetOpen(false)}><X size={14} /></button></div></div>
+      <div className="bpanel-scroll" style={{ padding: "0 14px 22px", minHeight: 0, overscrollBehavior: "contain", WebkitOverflowScrolling: "touch" }}><div style={{ maxWidth: 720, margin: "0 auto", width: "100%" }}>
         {tab !== "sgr" && <>
           <p style={{ color: "var(--muted2)", fontSize: ".61rem", lineHeight: 1.45, margin: "2px 0 10px" }}>Pick where you are flying from and to (each has its own search), then a date. Tap a result to see its route.</p>
           {touristDestination && <p className="ios-glass" style={{ padding: 8, marginBottom: 8, color: "var(--muted2)", fontSize: ".59rem" }}><MapPin size={12} style={{ color: "var(--stop)", verticalAlign: "-2px" }} /> Explore destination pinned: {touristDestination.name}. Select the nearest available airport; this pin marks the place, not an airport.</p>}
@@ -305,8 +305,8 @@ export default function FlyPage() {
             <SearchPicker label="Rail service" title="Rail service" placeholder="Search a rail service…" items={sgrRoutes.map(route => ({ id: route.id, label: route.name }))} value={sgrRoute.id} onPick={setSelectedSgrId} />
             <p style={{ color: "var(--muted2)", fontSize: ".58rem", marginTop: 5 }}>{sgrRoute.operator}{sgrRoute.source_updated_at ? ` · updated ${new Date(sgrRoute.source_updated_at).toLocaleDateString()}` : ""}{sgrRoute.source_url ? <> · <a href={sgrRoute.source_url} target="_blank" rel="noopener noreferrer" style={{ color: "var(--ready)" }}>source</a></> : ""}</p>
             <div className="card" style={{ padding: 10, display: "grid", gap: 8 }}><p className="sec-label">Choose your SGR journey</p>
-              <SearchPicker needType label="Board at" title="Board at" placeholder="Search boarding station…" items={allRouteStations.map(st => ({ id: st.id, label: st.name }))} value={selectedSgrOrigin?.id} onPick={id => { setSgrOriginId(id); const st = allRouteStations.find(x => x.id === id); if (st) mapRef.current?.flyTo(st.longitude, st.latitude, 9); }} />
-              <SearchPicker needType label="Alight at" title="Alight at" placeholder="Search arrival station…" items={allRouteStations.map(st => ({ id: st.id, label: st.name }))} value={selectedSgrDestination?.id} onPick={id => { setSgrDestinationId(id); const st = allRouteStations.find(x => x.id === id); if (st) mapRef.current?.flyTo(st.longitude, st.latitude, 9); }} />
+              <SearchPicker label="Board at" title="Board at" placeholder="Search boarding station…" items={allRouteStations.map(st => ({ id: st.id, label: st.name }))} value={selectedSgrOrigin?.id} onPick={id => { setSgrOriginId(id); const st = allRouteStations.find(x => x.id === id); if (st) mapRef.current?.flyTo(st.longitude, st.latitude, 9); }} />
+              <SearchPicker label="Alight at" title="Alight at" placeholder="Search arrival station…" items={allRouteStations.map(st => ({ id: st.id, label: st.name }))} value={selectedSgrDestination?.id} onPick={id => { setSgrDestinationId(id); const st = allRouteStations.find(x => x.id === id); if (st) mapRef.current?.flyTo(st.longitude, st.latitude, 9); }} />
               <p style={{ fontSize: ".57rem", color: "var(--muted2)" }}>The map highlights the sourced track between these stations only.</p></div>
             <div className="card" style={{ padding: 10, marginTop: 8, display: "grid", gap: 8 }}>
               <p className="sec-label">Book your seat (same steps as the booking website)</p>
@@ -341,7 +341,7 @@ export default function FlyPage() {
           </> : <div className="ios-glass" style={{ padding: 12, color: "var(--muted2)", fontSize: ".68rem" }}>SGR route and station information will appear here when published.</div>}
           <div className="ios-glass" style={{ padding: 9, marginTop: 8, display: "flex", gap: 7, color: "var(--muted2)", fontSize: ".56rem", lineHeight: 1.45 }}><AlertTriangle size={12} style={{ color: "var(--ready)", flexShrink: 0 }} />Train times shown only when officially published.</div>
         </>}
-      </div>
+      </div></div>
     </section>
   </div>;
 }
