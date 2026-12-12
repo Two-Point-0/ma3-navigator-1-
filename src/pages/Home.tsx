@@ -1,6 +1,6 @@
 import { Link } from "wouter";
 import { motion } from "framer-motion";
-import { Navigation, Bus, Car, Plane, Store, MapPin, Gamepad2, ArrowRight, Wallet, Route, Search, TrainFront, ShoppingCart, Trophy, Sparkles, Compass, UserCircle } from "lucide-react";
+import { ReceiptText, Navigation, Bus, Car, Plane, Store, MapPin, Gamepad2, ArrowRight, Wallet, Route, Search, TrainFront, ShoppingCart, Trophy, Sparkles, Compass, UserCircle } from "lucide-react";
 
 const SECTIONS = [
   { href: "/ma3", icon: Bus, color: "var(--stop)", label: "Matatu", desc: "Matatu · Parcel · Rail", features: ["Find a matatu route or stop", "Check current live-feed status", "Search rail stations and line"] },
@@ -62,6 +62,21 @@ export default function HomePage() {
           <ArrowRight size={14} style={{ color: "var(--muted2)" }} />
         </div>
       </Link>}
+
+      <Link href="/receipts">
+        <div className="card" style={{ padding: "12px 16px", marginBottom: 12, display: "flex", alignItems: "center", justifyContent: "space-between", background: "rgba(217,119,6,.07)", borderColor: "rgba(217,119,6,.28)", cursor: "pointer" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
+            <div style={{ width: 36, height: 36, borderRadius: 10, background: "rgba(217,119,6,.14)", border: "1px solid rgba(217,119,6,.3)", display: "grid", placeItems: "center" }}>
+              <ReceiptText size={16} style={{ color: "var(--ready)" }} />
+            </div>
+            <span>
+              <b style={{ display: "block", fontSize: ".76rem" }}>Scan a receipt, earn points</b>
+              <small style={{ color: "var(--muted2)", fontSize: ".59rem" }}>Photograph your shopping receipt · points help real prices</small>
+            </span>
+          </div>
+          <ArrowRight size={14} style={{ color: "var(--muted2)" }} />
+        </div>
+      </Link>
 
       <Link href="/location-share">
         <div className="card" style={{ padding: "12px 16px", marginBottom: 18, display: "flex", alignItems: "center", justifyContent: "space-between", background: "rgba(34,197,94,.06)", borderColor: "rgba(34,197,94,.24)", cursor: "pointer" }}>

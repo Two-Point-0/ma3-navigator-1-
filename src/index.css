@@ -507,16 +507,6 @@ html.map-locked, html.map-locked body { overflow: hidden; height: 100%; overscro
 .bottom-nav-solid { left:0; right:0; bottom:0; height:calc(62px + env(safe-area-inset-bottom,0px)); padding:0 6px env(safe-area-inset-bottom,0px); background:#000; border-top:1px solid rgba(255,255,255,.12); pointer-events:auto; }
 
 /* ── Ndai tab: light, Uber-style sheet ── */
-.bpanel.uber-sheet { background:#fff !important; color:#111; backdrop-filter:none; -webkit-backdrop-filter:none; border-color:#e2e2e2; box-shadow:0 -10px 40px rgba(0,0,0,.35); }
-.bpanel.uber-sheet::before { display:none; }
-.bpanel.uber-sheet .handle.sheet-grip::after { background:#bdbdbd; }
-.bpanel.uber-sheet .uber-x { background:#f3f3f3; border-color:#e2e2e2; color:#111; }
-.uber .finput { background:#fff; color:#111; border:1px solid #e2e2e2; border-radius:8px; font-size:.86rem; }
-.uber .finput::placeholder { color:#7a7a7a; }
-.uber div[style*="#0c0c18"] { background:#fff !important; border-color:#e2e2e2 !important; box-shadow:0 8px 24px rgba(0,0,0,.18); }
-.uber div[style*="#0c0c18"] button { color:#111 !important; }
-.uber div[style*="#0c0c18"] button span { color:#111 !important; }
-.uber button[type="button"] { background:#fff !important; color:#111 !important; border-color:#e2e2e2 !important; }
 
 /* ── Nairobi Tycoon: tall board on portrait, wide board on landscape, centre carries the live game info ── */
 .tycoon-board.tall { width: min(100%, calc(100dvh - 150px) * 8 / 14) !important; }

@@ -91,6 +91,11 @@ export default function FlyPage() {
   const [sgrLoading, setSgrLoading] = useState(false);
   const [sgrClass, setSgrClass] = useState<"economy" | "first">("economy");
   const [sgrPax, setSgrPax] = useState(1);
+  const [sgrTrip, setSgrTrip] = useState<"one" | "return">("one");
+  const [sgrDate, setSgrDate] = useState(() => new Date(Date.now() + 86400000).toISOString().slice(0, 10));
+  const [sgrBack, setSgrBack] = useState(() => new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10));
+  const [sgrRes, setSgrRes] = useState<"resident" | "non-resident">("resident");
+  const [sgrForm, setSgrForm] = useState({ name: "", id: "", phone: "", email: "" });
   const [sgrBooked, setSgrBooked] = useState<{ code: string; from: string; to: string; fare: number; cls: string; pax: number; coach: string; seats: string } | null>(null);
   const [fromError, setFromError] = useState("");
   const [toError, setToError] = useState("");
@@ -146,6 +151,7 @@ export default function FlyPage() {
   }, []);
   const bookSgr = () => {
     if (!selectedSgrOrigin || !selectedSgrDestination || selectedSgrOrigin.id === selectedSgrDestination.id) { toast("Pick two different stations first."); return; }
+    if (!sgrForm.name.trim() || !sgrForm.id.trim() || sgrForm.phone.replace(/\D/g, "").length < 9) { toast("Fill in the lead passenger's name, ID or passport number and phone, like on the booking site."); return; }
     setSgrBooked({ code: `SGR${Math.floor(10000 + Math.random() * 89999)}`, from: selectedSgrOrigin.name, to: selectedSgrDestination.name, fare: sgrFare.fare * sgrPax, cls: sgrClass === "first" ? "First class" : "Economy", pax: sgrPax, coach: `Coach ${String.fromCharCode(65 + Math.floor(Math.random() * 6))}`, seats: Array.from({ length: sgrPax }, () => Math.floor(1 + Math.random() * 70)).join(", ") });
     toast.success("Practice booking made. No payment was taken.");
   };
@@ -274,7 +280,7 @@ export default function FlyPage() {
 
     <section {...sheet.panelProps} style={{ ...sheet.panelProps.style, display: sheetOpen ? "flex" : "none", flexDirection: "column" }}>
       <div className="bpanel-head" style={{ position: "sticky", top: 0, zIndex: 2, padding: "9px 14px 7px", background: "rgba(12,14,24,.58)" }}><button {...sheet.gripProps} /><div style={{ display: "flex", alignItems: "center", gap: 7 }}><b style={{ fontSize: ".76rem", flex: 1 }}>{tab === "sgr" ? "SGR route & departures" : `${tab === "domestic" ? "Domestic" : "International"} flight search`}</b><button className="icon-btn" aria-label="Change panel height" onClick={sheet.cycle}>{sheet.snap === "full" ? <ChevronDown size={14} /> : <ChevronUp size={14} />}</button><button className="icon-btn" aria-label="Close panel" onClick={() => setSheetOpen(false)}><X size={14} /></button></div></div>
-      <div style={{ padding: "0 14px 22px", maxWidth: 720, margin: "0 auto" }}>
+      <div style={{ padding: "0 14px 22px", maxWidth: 720, margin: "0 auto", width: "100%", flexShrink: 0 }}>
         {tab !== "sgr" && <>
           <p style={{ color: "var(--muted2)", fontSize: ".61rem", lineHeight: 1.45, margin: "2px 0 10px" }}>Pick where you are flying from and to (each has its own search), then a date. Tap a result to see its route.</p>
           {touristDestination && <p className="ios-glass" style={{ padding: 8, marginBottom: 8, color: "var(--muted2)", fontSize: ".59rem" }}><MapPin size={12} style={{ color: "var(--stop)", verticalAlign: "-2px" }} /> Explore destination pinned: {touristDestination.name}. Select the nearest available airport; this pin marks the place, not an airport.</p>}
@@ -299,16 +305,35 @@ export default function FlyPage() {
             <SearchPicker label="Rail service" title="Rail service" placeholder="Search a rail service…" items={sgrRoutes.map(route => ({ id: route.id, label: route.name }))} value={sgrRoute.id} onPick={setSelectedSgrId} />
             <p style={{ color: "var(--muted2)", fontSize: ".58rem", marginTop: 5 }}>{sgrRoute.operator}{sgrRoute.source_updated_at ? ` · updated ${new Date(sgrRoute.source_updated_at).toLocaleDateString()}` : ""}{sgrRoute.source_url ? <> · <a href={sgrRoute.source_url} target="_blank" rel="noopener noreferrer" style={{ color: "var(--ready)" }}>source</a></> : ""}</p>
             <div className="card" style={{ padding: 10, display: "grid", gap: 8 }}><p className="sec-label">Choose your SGR journey</p>
-              <SearchPicker label="Board at" title="Board at" placeholder="Search boarding station…" items={allRouteStations.map(st => ({ id: st.id, label: st.name }))} value={selectedSgrOrigin?.id} onPick={id => { setSgrOriginId(id); const st = allRouteStations.find(x => x.id === id); if (st) mapRef.current?.flyTo(st.longitude, st.latitude, 9); }} />
-              <SearchPicker label="Alight at" title="Alight at" placeholder="Search arrival station…" items={allRouteStations.map(st => ({ id: st.id, label: st.name }))} value={selectedSgrDestination?.id} onPick={id => { setSgrDestinationId(id); const st = allRouteStations.find(x => x.id === id); if (st) mapRef.current?.flyTo(st.longitude, st.latitude, 9); }} />
+              <SearchPicker needType label="Board at" title="Board at" placeholder="Search boarding station…" items={allRouteStations.map(st => ({ id: st.id, label: st.name }))} value={selectedSgrOrigin?.id} onPick={id => { setSgrOriginId(id); const st = allRouteStations.find(x => x.id === id); if (st) mapRef.current?.flyTo(st.longitude, st.latitude, 9); }} />
+              <SearchPicker needType label="Alight at" title="Alight at" placeholder="Search arrival station…" items={allRouteStations.map(st => ({ id: st.id, label: st.name }))} value={selectedSgrDestination?.id} onPick={id => { setSgrDestinationId(id); const st = allRouteStations.find(x => x.id === id); if (st) mapRef.current?.flyTo(st.longitude, st.latitude, 9); }} />
               <p style={{ fontSize: ".57rem", color: "var(--muted2)" }}>The map highlights the sourced track between these stations only.</p></div>
             <div className="card" style={{ padding: 10, marginTop: 8, display: "grid", gap: 8 }}>
-              <p className="sec-label">Book your seat</p>
+              <p className="sec-label">Book your seat (same steps as the booking website)</p>
+              <p style={{ fontSize: ".56rem", color: "var(--muted2)" }}>Step 1. Journey</p>
+              <div className="tab-row">{([["one", "One way"], ["return", "Return"]] as const).map(([k, l]) => <button key={k} className={`pill${sgrTrip === k ? " on" : ""}`} onClick={() => setSgrTrip(k)}>{l}</button>)}</div>
+              <div style={{ display: "grid", gridTemplateColumns: sgrTrip === "return" ? "1fr 1fr" : "1fr", gap: 7 }}>
+                <label>Departure date<input className="finput" type="date" value={sgrDate} onChange={e => setSgrDate(e.target.value)} /></label>
+                {sgrTrip === "return" && <label>Return date<input className="finput" type="date" min={sgrDate} value={sgrBack} onChange={e => setSgrBack(e.target.value)} /></label>}
+              </div>
+              <p style={{ fontSize: ".56rem", color: "var(--muted2)" }}>Step 2. Class and passengers</p>
               <div className="tab-row">{(["economy", "first"] as const).map(c => <button key={c} className={`pill${sgrClass === c ? " on" : ""}`} onClick={() => setSgrClass(c)}>{c === "first" ? "First class" : "Economy"}</button>)}</div>
-              <label>Passengers<select className="finput" value={sgrPax} onChange={e => setSgrPax(Number(e.target.value))}>{[1, 2, 3, 4, 5, 6].map(n => <option key={n} value={n}>{n}</option>)}</select></label>
-              <div className="ios-glass" style={{ padding: 9, display: "flex", justifyContent: "space-between", alignItems: "center" }}><span style={{ fontSize: ".62rem", color: "var(--muted2)" }}>{selectedSgrOrigin?.name} to {selectedSgrDestination?.name} · about {sgrFare.km} km</span><b style={{ color: "var(--ready)", fontFamily: "var(--font-mono)" }}>{sgrFare.fare ? `KES ${(sgrFare.fare * sgrPax).toLocaleString()}` : "—"}</b></div>
-              <button className="btn btn-go" style={{ width: "100%", justifyContent: "center" }} onClick={bookSgr}><Ticket size={14} /> Book (practice)</button>
-              {sgrBooked && <div className="card" style={{ padding: 10, borderColor: "var(--go)" }}><b style={{ fontSize: ".7rem", color: "var(--go)" }}>Booked · {sgrBooked.code}</b><p style={{ fontSize: ".62rem", color: "var(--muted2)", marginTop: 4, lineHeight: 1.5 }}>{sgrBooked.from} to {sgrBooked.to} · {sgrBooked.cls} · {sgrBooked.pax} passenger{sgrBooked.pax > 1 ? "s" : ""}<br />{sgrBooked.coach}, seat {sgrBooked.seats} · KES {sgrBooked.fare.toLocaleString()}</p></div>}
+              <div className="tab-row">{(["resident", "non-resident"] as const).map(c => <button key={c} className={`pill${sgrRes === c ? " on" : ""}`} onClick={() => setSgrRes(c)}>{c === "resident" ? "Kenyan / resident" : "Non-resident"}</button>)}</div>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}><span style={{ fontSize: ".66rem" }}>Passengers</span><span style={{ display: "flex", alignItems: "center", gap: 10 }}><button className="icon-btn" aria-label="Fewer passengers" onClick={() => setSgrPax(n => Math.max(1, n - 1))}>−</button><b style={{ minWidth: 18, textAlign: "center" }}>{sgrPax}</b><button className="icon-btn" aria-label="More passengers" onClick={() => setSgrPax(n => Math.min(6, n + 1))}>+</button></span></div>
+              <p style={{ fontSize: ".56rem", color: "var(--muted2)" }}>Step 3. Lead passenger details (as on the ticket)</p>
+              <input className="finput" placeholder="Full name as on your ID" value={sgrForm.name} onChange={e => setSgrForm({ ...sgrForm, name: e.target.value })} autoComplete="name" />
+              <input className="finput" placeholder={sgrRes === "resident" ? "National ID number" : "Passport number"} value={sgrForm.id} onChange={e => setSgrForm({ ...sgrForm, id: e.target.value })} />
+              <input className="finput" type="tel" inputMode="tel" placeholder="Phone for M-Pesa (07… or 01…)" value={sgrForm.phone} onChange={e => setSgrForm({ ...sgrForm, phone: e.target.value })} autoComplete="tel" onFocus={e => e.currentTarget.scrollIntoView({ block: "center", behavior: "smooth" })} />
+              <input className="finput" type="email" inputMode="email" placeholder="Email for the e-ticket (optional)" value={sgrForm.email} onChange={e => setSgrForm({ ...sgrForm, email: e.target.value })} autoComplete="email" />
+              <p style={{ fontSize: ".56rem", color: "var(--muted2)" }}>Step 4. Review and pay</p>
+              <div className="ios-glass" style={{ padding: 9, display: "grid", gap: 4, fontSize: ".62rem", color: "var(--muted2)" }}>
+                <span>{selectedSgrOrigin?.name ?? "—"} to {selectedSgrDestination?.name ?? "—"} · about {sgrFare.km} km</span>
+                <span>{sgrTrip === "return" ? `Out ${sgrDate}, back ${sgrBack}` : `Travel ${sgrDate}`} · {sgrClass === "first" ? "First class" : "Economy"} · {sgrPax} passenger{sgrPax > 1 ? "s" : ""}</span>
+                <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>Total (practice estimate)<b style={{ color: "var(--ready)", fontFamily: "var(--font-mono)", fontSize: ".8rem" }}>{sgrFare.fare ? `KES ${(sgrFare.fare * sgrPax * (sgrTrip === "return" ? 2 : 1)).toLocaleString()}` : "—"}</b></span>
+              </div>
+              <button className="btn btn-go" style={{ width: "100%", justifyContent: "center" }} onClick={bookSgr}><Ticket size={14} /> Pay with M-Pesa (practice)</button>
+              {sgrBooked && <div className="card" style={{ padding: 10, borderColor: "var(--go)" }}><b style={{ fontSize: ".7rem", color: "var(--go)" }}>Booked · {sgrBooked.code}</b><p style={{ fontSize: ".62rem", color: "var(--muted2)", marginTop: 4, lineHeight: 1.5 }}>{sgrBooked.from} to {sgrBooked.to} · {sgrBooked.cls} · {sgrBooked.pax} passenger{sgrBooked.pax > 1 ? "s" : ""}<br />{sgrBooked.coach}, seat {sgrBooked.seats} · KES {(sgrBooked.fare * (sgrTrip === "return" ? 2 : 1)).toLocaleString()}</p></div>}
+              <div className="ios-glass" style={{ padding: 9, fontSize: ".58rem", color: "var(--muted2)", lineHeight: 1.5 }}><b style={{ color: "var(--white)" }}>Before you travel:</b> arrive at the station at least 90 minutes early, carry the same ID or passport you booked with, and keep your e-ticket handy. Fares and times here are practice figures; the official booking site shows the real ones.</div>
               <LinkCard linkKey="sgr" title="Kenya Railways SGR" fallbackUrl={sgrRoute.source_url} />
               {sgrRoute.source_url && <a className="btn btn-ghost" href={sgrRoute.source_url} target="_blank" rel="noopener noreferrer" style={{ justifyContent: "center", textDecoration: "none" }}>Book on the official Kenya Railways site</a>}
             </div>

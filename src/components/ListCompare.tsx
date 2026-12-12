@@ -92,6 +92,7 @@ export default function ListCompare({ userLocation, requestLocation, locating, o
   const [notFound, setNotFound] = useState<string[]>([]);
   const [excluded, setExcluded] = useState<Set<number>>(new Set());
   const [table, setTable] = useState(false);
+  const [chain, setChain] = useState("all");
   const [templates, setTemplates] = useState<BasketTemplate[]>(BASKET_TEMPLATES);
   const [templateQuery, setTemplateQuery] = useState("");
   const [tier, setTier] = useState<Tier>("any");
@@ -178,15 +179,23 @@ export default function ListCompare({ userLocation, requestLocation, locating, o
     return list;
   }, [rows, prices, userLocation, excluded]);
 
-  const complete = options.filter(option => option.complete);
+  // Supermarket buttons: "All" compares every chain and picks the best 3; one chain shows only that chain's branches.
+  const chains = useMemo(() => {
+    const best = new Map<string, Option>();
+    options.forEach(option => { const cur = best.get(option.store); if (!cur || (option.complete && !cur.complete) || (option.complete === cur.complete && option.totalKes < cur.totalKes)) best.set(option.store, option); });
+    return [...best.values()].sort((a, b) => Number(b.complete) - Number(a.complete) || a.totalKes - b.totalKes);
+  }, [options]);
+  useEffect(() => { if (chain !== "all" && !chains.some(option => option.store === chain)) setChain("all"); }, [chains, chain]);
+  const pool = useMemo(() => chain === "all" ? options : options.filter(option => option.store === chain), [options, chain]);
+  const complete = pool.filter(option => option.complete);
   const ranked = useMemo(() => {
     if (complete.length) {
       if (ignoreDistance || !userLocation) return [...complete].sort((a, b) => a.totalKes - b.totalKes).slice(0, 3);
       const near = complete.filter(option => option.distanceKm !== null).sort((a, b) => a.distanceKm! - b.distanceKm!).slice(0, 3);
       return near.length ? near.sort((a, b) => a.totalKes - b.totalKes) : [...complete].sort((a, b) => a.totalKes - b.totalKes).slice(0, 3);
     }
-    return [...options].sort((a, b) => a.missing.length - b.missing.length || a.totalKes - b.totalKes).slice(0, 3);
-  }, [options, complete, ignoreDistance, userLocation]);
+    return [...pool].sort((a, b) => a.missing.length - b.missing.length || a.totalKes - b.totalKes).slice(0, 3);
+  }, [pool, complete, ignoreDistance, userLocation]);
 
   const pinKey = ranked.map(option => `${option.key}:${option.totalKes}`).join("|");
   useMemo(() => { onResults(ranked); }, [pinKey]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -235,7 +244,13 @@ export default function ListCompare({ userLocation, requestLocation, locating, o
         <button className={`btn ${ignoreDistance ? "btn-ready" : "btn-ghost"}`} style={{ padding: "6px 10px", fontSize: ".6rem" }} onClick={() => setIgnoreDistance(true)}>Cheapest overall</button>
         <button className={`btn ${!ignoreDistance ? "btn-ready" : "btn-ghost"}`} style={{ padding: "6px 10px", fontSize: ".6rem" }} onClick={() => { setIgnoreDistance(false); if (!userLocation) requestLocation(); }} disabled={locating}><LocateFixed size={11} /> {locating ? "Finding you…" : "Nearest to me"}</button>
       </div>
-      <p className="sec-label">{complete.length ? `3 best stores for your whole list${!ignoreDistance && userLocation ? " (nearest)" : ""}` : "No single store has everything"}</p>
+      {chains.length > 1 && <div style={{ position: "sticky", top: 34, zIndex: 3, background: "rgba(12,14,24,.9)", padding: "6px 0", margin: "6px 0 2px" }}>
+        <small style={{ color: "var(--muted2)", fontSize: ".56rem" }}>Supermarkets (tap one, or All to compare every chain)</small>
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 5 }}>
+          {["all", ...chains.map(option => option.store)].map(name => <button key={name} type="button" className={`pill${chain === name ? " on" : ""}`} onClick={() => setChain(name)}>{name === "all" ? `All ${chains.length}` : name}</button>)}
+        </div>
+      </div>}
+      <p className="sec-label">{complete.length ? `${chain === "all" ? "3 best stores" : `Best ${chain} branches`} for your whole list${!ignoreDistance && userLocation ? " (nearest)" : ""}` : "No single store has everything"}</p>
       {!complete.length && <p style={{ color: "var(--muted2)", fontSize: ".61rem", lineHeight: 1.45 }}>No branch prices every item. These are the closest. Try swapping an item.</p>}
       {complete.length > 1 && <button className="btn btn-ready" style={{ width: "100%", justifyContent: "center", marginTop: 6 }} onClick={() => setTable(true)}><Table2 size={13} /> Compare item by item</button>}
       {ranked.map((option, index) => {
@@ -271,7 +286,7 @@ export default function ListCompare({ userLocation, requestLocation, locating, o
     </>}
     {!!notFound.length && <p style={{ color: "var(--ready)", fontSize: ".6rem", marginTop: 9, lineHeight: 1.45 }}>Not found in the catalogue, so left out: {notFound.join(", ")}.</p>}
     <p style={{ color: "var(--muted2)", fontSize: ".55rem", lineHeight: 1.45, marginTop: 10 }}>Prices are recent observations, not live shelf prices.</p>
-    {table && <CompareTable options={ranked} rows={rows} excluded={excluded} toggle={index => setExcluded(current => { const next = new Set(current); if (next.has(index)) next.delete(index); else next.add(index); return next; })} onClose={() => setTable(false)} />}
+    {table && <CompareTable options={chain === "all" ? chains : [...pool].sort((a, b) => Number(b.complete) - Number(a.complete) || a.totalKes - b.totalKes).slice(0, 5)} stars={new Set(ranked.map(option => option.key))} rows={rows} excluded={excluded} toggle={index => setExcluded(current => { const next = new Set(current); if (next.has(index)) next.delete(index); else next.add(index); return next; })} onClose={() => setTable(false)} />}
   </div>;
 }
 
@@ -283,7 +298,7 @@ function haversine(a: Coordinates, b: Coordinates) {
 }
 
 /** Stores across the top, products down the side. Per row: cheapest green, dearest red, all equal amber. Remove a product to see how the totals change. */
-function CompareTable({ options, rows, excluded, toggle, onClose }: { options: Option[]; rows: Row[]; excluded: Set<number>; toggle: (index: number) => void; onClose: () => void }) {
+function CompareTable({ options, stars, rows, excluded, toggle, onClose }: { options: Option[]; stars: Set<string>; rows: Row[]; excluded: Set<number>; toggle: (index: number) => void; onClose: () => void }) {
   const GREEN = "rgba(22,163,74,.34)", RED = "rgba(220,38,38,.36)", AMBER = "rgba(245,158,11,.30)";
   const shade = (value: number | null, all: (number | null)[]) => {
     const present = all.filter((v): v is number => v !== null);
@@ -295,11 +310,11 @@ function CompareTable({ options, rows, excluded, toggle, onClose }: { options: O
   const totals = options.map(option => option.totalKes);
   const cell: React.CSSProperties = { padding: "7px 6px", borderBottom: "1px solid var(--border)", textAlign: "right", fontFamily: "var(--font-mono)", whiteSpace: "nowrap" };
   return createPortal(<div role="dialog" aria-modal="true" onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 9998, background: "rgba(2,6,16,.78)", display: "grid", placeItems: "center", padding: 10 }}>
-    <div onClick={event => event.stopPropagation()} style={{ width: "min(100%, 720px)", maxHeight: "92dvh", overflow: "auto", borderRadius: 18, background: "#0a0e1c", border: "1px solid var(--border2)", padding: 12, color: "var(--white)" }}>
+    <div onClick={event => event.stopPropagation()} style={{ width: "min(100%, 720px)", maxHeight: "92dvh", overflow: "hidden", display: "flex", flexDirection: "column", borderRadius: 18, background: "#0a0e1c", border: "1px solid var(--border2)", padding: 12, color: "var(--white)" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}><b style={{ fontSize: ".8rem" }}>Item by item</b><button className="icon-btn" aria-label="Close" onClick={onClose}><X size={15} /></button></div>
       <p style={{ fontSize: ".58rem", color: "var(--muted2)", lineHeight: 1.5, margin: "0 0 8px" }}><span style={{ background: GREEN, padding: "1px 6px", borderRadius: 5 }}>cheapest</span> <span style={{ background: RED, padding: "1px 6px", borderRadius: 5 }}>dearest</span> <span style={{ background: AMBER, padding: "1px 6px", borderRadius: 5 }}>same price</span> &nbsp;Tap × to leave a product out and see the new totals.</p>
-      <div style={{ overflowX: "auto" }}><table style={{ width: "100%", borderCollapse: "collapse", fontSize: ".62rem" }}>
-        <thead><tr><th style={{ textAlign: "left", padding: "6px 6px", position: "sticky", left: 0, background: "#0a0e1c" }}>Product</th>{options.map(option => <th key={option.key} style={{ padding: "6px 6px", textAlign: "right", verticalAlign: "bottom" }}><b>{option.store}</b><small style={{ display: "block", color: "var(--muted2)", fontWeight: 500 }}>{option.branchName}</small></th>)}</tr></thead>
+      <div style={{ overflow: "auto", minHeight: 0, flex: 1, overscrollBehavior: "contain" }}><table style={{ width: "100%", borderCollapse: "collapse", fontSize: ".62rem" }}>
+        <thead><tr><th style={{ textAlign: "left", padding: "6px 6px", position: "sticky", left: 0, top: 0, zIndex: 3, background: "#0a0e1c" }}>Product</th>{options.map(option => <th key={option.key} style={{ padding: "6px 6px", textAlign: "right", verticalAlign: "bottom", position: "sticky", top: 0, zIndex: 2, background: "#0a0e1c" }}><b>{stars.has(option.key) ? "★ " : ""}{option.store}</b><small style={{ display: "block", color: "var(--muted2)", fontWeight: 500 }}>{option.branchName}</small></th>)}</tr></thead>
         <tbody>{rows.map((row, index) => {
           const product = row.candidates[row.picked]; const skip = excluded.has(index);
           const values = options.map(option => { const line = option.lines[index]; return line && line.each !== null ? line.each * row.qty : null; });

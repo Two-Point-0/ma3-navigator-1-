@@ -35,6 +35,7 @@ const RIDE_TYPES = [
   { id: "bike",    label: "Bike",    Icon: Bike,  desc: "Boda · 1 seat",      eta: 4,  base: 150 },
   { id: "share",   label: "Share",   Icon: Users, desc: "Pooled · save 30%", eta: 8,  base: 220 },
   { id: "comfort", label: "Comfort", Icon: Car,   desc: "Saloon · 4 seats",   eta: 7,  base: 320 },
+  { id: "suv",     label: "SUV",     Icon: Car,   desc: "Family · 7 seats",   eta: 9,  base: 420 },
   { id: "van",     label: "Van",     Icon: Users, desc: "Group · 8 seats",   eta: 12, base: 500 },
   { id: "lux",     label: "Lux",     Icon: Crown, desc: "Premium · 4 seats", eta: 6,  base: 650 },
   { id: "ma3",     label: "Use a Ma3", Icon: Users, desc: "Matatu · cheapest", eta: 15, base: 50 },
@@ -179,13 +180,13 @@ export default function NdaiPage() {
   useEffect(() => {
     if (!mapReady) return;
     removeLineLayer(mapReady, "ndai-demo-route"); removePointLayer(mapReady, "ndai-demo-route-points");
-    if (!demoPath?.length) return;
+    if (!demoPath?.length || tab === "tours") return;
     setLineLayer(mapReady, "ndai-demo-route", demoPath, "#d97706", 5, .95, true);
     const destination = demoPath[demoPath.length - 1];
     setPointLayer(mapReady, "ndai-demo-route-points", [{ id: "start", lat: demoPath[0][0], lon: demoPath[0][1], color: "#16a34a", radius: 8 }, { id: "destination", lat: destination[0], lon: destination[1], color: "#dc2626", radius: 8 }], 9);
     mapReady.fitBounds([[Math.min(...demoPath.map(point => point[1])), Math.min(...demoPath.map(point => point[0]))], [Math.max(...demoPath.map(point => point[1])), Math.max(...demoPath.map(point => point[0]))]], { padding: { top: 90, left: 30, right: 30, bottom: Math.min(window.innerHeight * .56, 470) }, maxZoom: 14, duration: 850 });
     return () => { removeLineLayer(mapReady, "ndai-demo-route"); removePointLayer(mapReady, "ndai-demo-route-points"); };
-  }, [mapReady, demoPath]);
+  }, [mapReady, demoPath, tab]);
 
   // Arriving from the Market checkout: open the delivery tab, or start a ride to the store.
   useEffect(() => {
@@ -279,9 +280,9 @@ export default function NdaiPage() {
         onLoad={m => { mapInst.current = m; setMapReady(m); }} />
 
       <TourVanLayer map={mapReady} active={tab === "tours"} />
-      <DemoRidersLayer map={mapReady} />
+      {(tab === "ride" || tab === "delivery") && <DemoRidersLayer map={mapReady} />}
       <div style={{ position: "absolute", top: 10, left: 10, right: 10, zIndex: 50 }}>
-        <PageTabs title="Ride" TitleIcon={Car} label="Ride sections" active={sheetOpen ? (tab === "delivery" ? "ride" : tab) : ""} tabs={NDAI_TABS} onChange={value => { setTab(value as Tab); sheet.setSnap("full"); setSheetOpen(true); }} />
+        <PageTabs title="Ride" TitleIcon={Car} label="Ride sections" active={sheetOpen ? (tab === "delivery" ? "ride" : tab) : ""} tabs={NDAI_TABS} onChange={value => { if (value !== tab) { setDemoPath(null); } setTab(value as Tab); sheet.setSnap("full"); setSheetOpen(true); }} />
       </div>
 
       {/* ══════ NDAI TAB: the same flow as Uber (practice mode) ══════ */}
@@ -289,11 +290,11 @@ export default function NdaiPage() {
         {sheetOpen && tab === "ride" && (
           <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
             transition={{ type: "spring", damping: 28, stiffness: 300 }}
-            {...sheet.panelProps} className={`${sheet.panelProps.className ?? ""} uber-sheet`.trim()}>
-            <div className="bpanel-head" style={{ background: "#fff", borderRadius: "22px 22px 0 0" }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}><button {...sheet.gripProps} /><button className="icon-btn uber-x" aria-label="Close panel" onClick={() => setSheetOpen(false)}><X size={14} /></button></div>
+            {...sheet.panelProps} style={{ ...sheet.panelProps.style, overflowY: "hidden" }}>
+            <div className="bpanel-head">
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}><button {...sheet.gripProps} /><button className="icon-btn" aria-label="Close panel" onClick={() => setSheetOpen(false)}><X size={14} /></button></div>
             </div>
-            <div className="bpanel-scroll" style={{ paddingBottom: 12, background: "#fff", display: "flex", flexDirection: "column" }}>
+            <div className="bpanel-scroll" style={{ paddingBottom: 12, minHeight: 0, overscrollBehavior: "contain" }}>
               <UberRide
                 stage={stage} rides={RIDE_TYPES} rideId={rideId} setRideId={setRideId}
                 prices={ridePrices} km={tripKm}
@@ -317,7 +318,7 @@ export default function NdaiPage() {
         {sheetOpen && tab === "carpool" && !bookedCarpool && (
           <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
             transition={{ type: "spring", damping: 28, stiffness: 300 }}
-            {...sheet.panelProps}>
+            {...sheet.panelProps} style={{ ...sheet.panelProps.style, overflowY: "hidden" }}>
             <div className="bpanel-head">
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}><button {...sheet.gripProps} /><button className="icon-btn" aria-label="Close panel" onClick={() => setSheetOpen(false)}><X size={14} /></button></div>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
@@ -338,6 +339,7 @@ export default function NdaiPage() {
               </div>
             </div>
 
+            <div className="bpanel-scroll" style={{ padding: "0 0 24px", minHeight: 0, WebkitOverflowScrolling: "touch", overscrollBehavior: "contain" }}>
             <AnimatePresence>
               {showOfferForm && (
                 <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} style={{ overflow: "hidden", padding: "0 14px" }}>
@@ -346,11 +348,9 @@ export default function NdaiPage() {
                     <div style={{ display: "flex", flexDirection: "column", gap: 7, marginBottom: 8 }}>
                       <input className="finput" placeholder="From (e.g. Rongai)" value={offerFrom} onChange={e => setOfferFrom(e.target.value)} />
                       <input className="finput" placeholder="To (e.g. CBD / Westlands)" value={offerTo} onChange={e => setOfferTo(e.target.value)} />
-                      <div style={{ display: "flex", gap: 7 }}>
-                        <input type="time" className="finput" value={offerTime} onChange={e => setOfferTime(e.target.value)} style={{ flex: 1 }} />
-                        <select className="finput" value={offerSeats} onChange={e => setOfferSeats(Number(e.target.value))} style={{ width: 90 }}>
-                          {[1,2,3].map(n => <option key={n} value={n}>{n} passenger {n > 1 ? "seats" : "seat"}</option>)}
-                        </select>
+                      <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
+                        <input type="time" className="finput" value={offerTime} onChange={e => setOfferTime(e.target.value)} style={{ width: 120 }} />
+                        <div className="tab-row" style={{ flex: "1 1 200px", flexWrap: "wrap" }}>{[1, 2, 3].map(n => <button key={n} type="button" className={`pill${offerSeats === n ? " on" : ""}`} onClick={() => setOfferSeats(n)}>{n} seat{n > 1 ? "s" : ""}</button>)}</div>
                       </div>
                       <label style={{ marginBottom: 4, display: "block" }}>Estimated one-way distance</label>
                       <input type="number" min={1} max={100} className="finput" value={offerDistance} onChange={e => setOfferDistance(Math.max(1, Number(e.target.value)))} />
@@ -366,7 +366,7 @@ export default function NdaiPage() {
               )}
             </AnimatePresence>
 
-            <div className="bpanel-scroll" style={{ padding: "0 14px 20px" }}>
+            <div style={{ padding: "0 14px" }}>
               <div style={{ position: "relative", marginBottom: 9 }}><Search size={13} style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--ready)" }} /><input data-page-search className="finput" style={{ paddingLeft: 34 }} placeholder="Search rides by area, route or car…" value={carpoolQuery} onChange={event => setCarpoolQuery(event.target.value)} /></div>
               <p className="sec-label" style={{ marginBottom: 8 }}>Commuters heading your way</p>
               {visibleCarpoolOffers.map(offer => (
@@ -406,6 +406,7 @@ export default function NdaiPage() {
                 </motion.div>
               ))}
             </div>
+          </div>
           </motion.div>
         )}
       </AnimatePresence>

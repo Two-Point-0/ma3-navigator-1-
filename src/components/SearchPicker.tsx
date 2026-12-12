@@ -6,8 +6,8 @@ export interface PickerItem { id: string; label: string; sub?: string }
 
 /** A field that looks like a search box. Tapping it opens a small pop-up with a search bar and the full list,
  *  so the page itself stays short. The person can only choose from the list, so a wrong spelling is impossible. */
-export default function SearchPicker({ label, placeholder, items, value, onPick, error, title }: {
-  label: string; placeholder: string; items: PickerItem[]; value?: string; onPick: (id: string) => void; error?: string; title?: string;
+export default function SearchPicker({ label, placeholder, items, value, onPick, error, title, needType }: {
+  label: string; placeholder: string; items: PickerItem[]; value?: string; onPick: (id: string) => void; error?: string; title?: string; needType?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -15,6 +15,7 @@ export default function SearchPicker({ label, placeholder, items, value, onPick,
   const picked = items.find(item => item.id === value);
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase();
+    if (needType && !needle) return [];
     return needle ? items.filter(item => `${item.label} ${item.sub ?? ""} ${item.id}`.toLowerCase().includes(needle)) : items;
   }, [items, q]);
   useEffect(() => {
@@ -50,7 +51,7 @@ export default function SearchPicker({ label, placeholder, items, value, onPick,
             style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 6px", background: item.id === value ? "rgba(239,68,68,.14)" : "transparent", border: 0, borderBottom: "1px solid var(--border)", color: "var(--white)", textAlign: "left", cursor: "pointer" }}>
             <span style={{ flex: 1, fontSize: ".7rem" }}>{item.label}</span>{item.sub && <small style={{ color: "var(--muted2)", fontSize: ".56rem" }}>{item.sub}</small>}
           </button>)}
-          {!shown.length && <p style={{ padding: 12, color: "var(--muted2)", fontSize: ".65rem", textAlign: "center" }}>Nothing matches “{q}”.</p>}
+          {!shown.length && <p style={{ padding: 12, color: "var(--muted2)", fontSize: ".65rem", textAlign: "center" }}>{needType && !q.trim() ? "Start typing a name and matching stations will appear here." : `Nothing matches “${q}”.`}</p>}
         </div>
       </div>
     </div>, document.body)}

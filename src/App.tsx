@@ -24,6 +24,7 @@ const ProfilePage = lazy(() => import("@/pages/Profile"));
 const LocationSharePage = lazy(() => import("@/pages/LocationShare"));
 const DriverPage = lazy(() => import("@/pages/Driver"));
 const WalletPage = lazy(() => import("@/pages/Wallet"));
+const ReceiptsPage = lazy(() => import("@/pages/Receipts"));
 const TripsPage = lazy(() => import("@/pages/Trips"));
 const LegalPage = lazy(() => import("@/pages/Legal"));
 const AdminPage = lazy(() => import("@/pages/Admin"));
@@ -221,6 +222,7 @@ function AppShell() {
           <Route path="/location-share" component={LocationSharePage} />
           <Route path="/driver" component={DriverPage} />
           <Route path="/wallet" component={WalletPage} />
+          <Route path="/receipts" component={ReceiptsPage} />
           <Route path="/trips" component={TripsPage} />
           <Route path="/legal" component={LegalPage} />
           <Route path="/admin" component={AdminPage} />
