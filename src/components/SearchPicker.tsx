@@ -21,10 +21,12 @@ export default function SearchPicker({ label, placeholder, items, value, onPick,
   useEffect(() => {
     if (!open) return;
     setQ("");
+    // Freeze the page behind the pop-up so dragging a finger never moves the text underneath.
+    const prevOverflow = document.body.style.overflow; document.body.style.overflow = "hidden";
     const t = window.setTimeout(() => inputRef.current?.focus(), 60);
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     document.addEventListener("keydown", onKey);
-    return () => { window.clearTimeout(t); document.removeEventListener("keydown", onKey); };
+    return () => { document.body.style.overflow = prevOverflow; window.clearTimeout(t); document.removeEventListener("keydown", onKey); };
   }, [open]);
   return <div style={{ display: "grid", gap: 4 }}>
     <span style={{ fontSize: ".6rem", color: "var(--muted2)", fontWeight: 700 }}>{label}</span>
@@ -35,9 +37,9 @@ export default function SearchPicker({ label, placeholder, items, value, onPick,
       <ChevronDown size={13} style={{ color: "var(--muted2)" }} />
     </button>
     {error && <small role="alert" style={{ color: "var(--stop)", fontSize: ".58rem" }}>{error}</small>}
-    {open && createPortal(<div role="dialog" aria-modal="true" aria-label={title ?? label} onClick={() => setOpen(false)}
-      style={{ position: "fixed", inset: 0, zIndex: 9000, background: "rgba(0,0,0,.55)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
-      <div onClick={e => e.stopPropagation()} style={{ width: "100%", maxWidth: 520, maxHeight: "62vh", display: "flex", flexDirection: "column", background: "#0d1020", border: "1px solid var(--border2)", borderRadius: "18px 18px 0 0", padding: 12, boxShadow: "0 -10px 40px rgba(0,0,0,.6)" }}>
+    {open && createPortal(<div role="dialog" aria-modal="true" aria-label={title ?? label} onClick={() => setOpen(false)} onTouchMove={e => { if (e.target === e.currentTarget) e.preventDefault(); }}
+      style={{ position: "fixed", inset: 0, zIndex: 9000, touchAction: "none", overscrollBehavior: "contain", background: "rgba(0,0,0,.55)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
+      <div onClick={e => e.stopPropagation()} style={{ width: "100%", maxWidth: 520, height: "min(62dvh, 520px)", display: "flex", flexDirection: "column", background: "#0d1020", border: "1px solid var(--border2)", borderRadius: "18px 18px 0 0", padding: 12, boxShadow: "0 -10px 40px rgba(0,0,0,.6)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
           <b style={{ flex: 1, fontSize: ".74rem" }}>{title ?? label}</b>
           <button type="button" className="icon-btn" aria-label="Close" onClick={() => setOpen(false)}><X size={14} /></button>
@@ -47,7 +49,7 @@ export default function SearchPicker({ label, placeholder, items, value, onPick,
           <input ref={inputRef} className="finput" style={{ paddingLeft: 32, width: "100%" }} placeholder={placeholder} value={q} onChange={e => setQ(e.target.value)} />
         </div>
         <p style={{ margin: "0 2px 6px", fontSize: ".58rem", color: "var(--muted2)" }}>{needType && !q.trim() ? `${items.length} options` : q.trim() ? `${shown.length} of ${items.length} match` : `${items.length} options`}</p>
-        <div style={{ overflowY: "auto", display: "grid", gap: 2, minHeight: 0, overscrollBehavior: "contain" }}>
+        <div style={{ overflowY: "auto", display: "grid", gap: 2, flex: 1, minHeight: 0, alignContent: "start", overscrollBehavior: "contain", touchAction: "pan-y", WebkitOverflowScrolling: "touch" }}>
           {shown.map(item => <button key={item.id} type="button" onClick={() => { onPick(item.id); setOpen(false); }}
             style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 6px", background: item.id === value ? "rgba(239,68,68,.14)" : "transparent", border: 0, borderBottom: "1px solid var(--border)", color: "var(--white)", textAlign: "left", cursor: "pointer" }}>
             <span style={{ flex: 1, fontSize: ".7rem" }}>{item.label}</span>{item.sub && <small style={{ color: "var(--muted2)", fontSize: ".56rem" }}>{item.sub}</small>}

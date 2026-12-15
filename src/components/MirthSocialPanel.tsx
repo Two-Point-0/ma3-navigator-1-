@@ -16,7 +16,7 @@ const ROOM_GAMES = ["tycoon", "chess", "ludo", "trivia", "memory", "snake", "wha
 
 export default function MirthSocialPanel({ gameId = "chess" }: { gameId?: string }) {
   const { user } = useAuthContext();
-  const signedIn = Boolean(user && !user.is_anonymous);
+  const signedIn = Boolean(user);
   const [profile, setProfile] = useState<Profile>({ handle: "", xp: 0, avatar: { token: "🚌", colour: "#22d3ee" } });
   const [handle, setHandle] = useState("");
   const [roomCode, setRoomCode] = useState("");

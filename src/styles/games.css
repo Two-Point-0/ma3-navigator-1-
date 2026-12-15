@@ -46,7 +46,7 @@
 @keyframes g2Gain { to { transform: translateY(-22px); opacity: 0; } }
 
 /* ── Snake ── */
-.sn-board { position: relative; width: min(100%, 560px, 56dvh); margin: 0 auto; border-radius: 18px; touch-action: none; }
+.sn-board { position: relative; width: min(100%, 520px, calc((100dvh - 255px) * 14 / 22)); margin: 0 auto; border-radius: 18px; touch-action: none; }
 .sn-board svg { width: 100%; display: block; border-radius: 18px; border: 2px solid rgba(245,179,1,.6); box-shadow: 0 12px 36px #0009, inset 0 0 40px #000a; }
 .sn-power { display: flex; gap: 6px; justify-content: center; align-items: center; flex-wrap: wrap; }
 .sn-power span { display: inline-flex; gap: 4px; align-items: center; padding: 3px 9px; border-radius: 99px; font-size: .56rem; font-weight: 700; color: #64748b; border: 1px solid #263445; background: #0b1220; }

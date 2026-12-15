@@ -24,7 +24,7 @@ function Picture({ p, size }: { p: Product; size: number }) {
 
 export default function NganyaShop() {
   const { user } = useAuthContext();
-  const signedIn = Boolean(user && !user.is_anonymous);
+  const signedIn = Boolean(user);
   const [products, setProducts] = useState<Product[]>(() => NGANYA_CATALOGUE.map(item => ({ ...item, price: null, stock: 0, status: "concept", rights: "pending" })));
   const [category, setCategory] = useState("");
   const [query, setQuery] = useState("");

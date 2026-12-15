@@ -1,3 +1,4 @@
+import Logo3 from "@/components/Logo3";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
 import { ReceiptText, Navigation, Bus, Car, Plane, Store, MapPin, Gamepad2, ArrowRight, Wallet, Route, Search, TrainFront, ShoppingCart, Trophy, Sparkles, Compass, UserCircle } from "lucide-react";
@@ -22,7 +23,7 @@ export default function HomePage() {
             Nairobi's Urban Companion
           </p>
           <h1 style={{ fontFamily: "var(--font-display)", fontSize: "3.2rem", fontWeight: 900, lineHeight: 1, letterSpacing: "-.03em", marginBottom: 8 }}>
-            Ma<span style={{ color: "var(--ready)" }}>3</span>
+            Ma<span style={{ display: "inline-flex", marginLeft: 6, verticalAlign: "-4px" }}><Logo3 height={50} /></span>
           </h1>
           <p style={{ fontSize: ".72rem", color: "var(--muted2)", letterSpacing: ".2em", textTransform: "uppercase" }}>Move · Market · Mirth</p>
         </motion.div>

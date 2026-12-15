@@ -19,7 +19,7 @@ async function shrink(file: File): Promise<Blob> {
 
 export default function PlacePhoto({ placeRef }: { placeRef: string }) {
   const { user } = useAuthContext();
-  const signedIn = Boolean(user && !user.is_anonymous);
+  const signedIn = Boolean(user);
   const [url, setUrl] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [days, setDays] = useState<7 | 30 | 90>(30);

@@ -18,25 +18,34 @@ function Footer({ text, onAgain }: { text: string; onAgain: () => void }) {
   return <div className="gx-foot"><button className="btn btn-ghost" onClick={onAgain}>New game</button><small>{text}</small></div>;
 }
 
-/* ───────────── 1. Matatu Match (memory cards) ───────────── */
-const FACES = ["🚌", "🚕", "🏍️", "🚆", "✈️", "🥭", "🍞", "⚽"];
-const shuffled = () => [...FACES, ...FACES].map(face => ({ face, key: Math.random() })).sort((a, b) => a.key - b.key).map(x => x.face);
+/* ───────────── 1. Matatu Match (memory cards): 6 levels, 1 to 3 players ───────────── */
+const FACES = ["🚌", "🚕", "🏍️", "🚆", "✈️", "🥭", "🍞", "⚽", "🐘", "🦁", "🍌", "🌽", "☕", "🏟️", "🚓", "🛺", "🚲", "🎧"];
+const LEVELS = [{ pairs: 6, cols: 4 }, { pairs: 8, cols: 4 }, { pairs: 10, cols: 5 }, { pairs: 12, cols: 4 }, { pairs: 15, cols: 5 }, { pairs: 18, cols: 6 }];
+const shuffled = (pairs: number) => { const f = FACES.slice(0, pairs); return [...f, ...f].map(face => ({ face, key: Math.random() })).sort((a, b) => a.key - b.key).map(x => x.face); };
+const PLAYER_TONE = ["#ef4444", "#3b82f6", "#22c55e"];
 export function MemoryGame({ onStart, onFinish }: GameProps) {
-  const [cards, setCards] = useState(shuffled);
+  const [level, setLevel] = useState(0);
+  const [players, setPlayers] = useState(1);
+  const [cards, setCards] = useState(() => shuffled(LEVELS[0].pairs));
   const [open, setOpen] = useState<number[]>([]);
   const [done, setDone] = useState<Set<number>>(new Set());
   const [moves, setMoves] = useState(0);
   const [streak, setStreak] = useState(0);
+  const [turn, setTurn] = useState(0);
+  const [scores, setScores] = useState([0, 0, 0]);
   const [best, setBest] = useState(() => readBest("memory"));
   const [wrong, setWrong] = useState<number[]>([]);
   const reported = useRef(false);
+  const cfg = LEVELS[level];
   useEffect(() => { onStart?.(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const won = done.size === cards.length;
   useEffect(() => {
     if (!won || reported.current) return;
     reported.current = true; buzz([40, 30, 80]);
-    if (!best || moves < best) { setBest(moves); writeBest("memory", moves); }
-    onFinish?.(Math.max(10, Math.min(100, 100 - (moves - 8) * 6)));
+    if (players === 1) {
+      if (!best || moves < best) { setBest(moves); writeBest("memory", moves); }
+      onFinish?.(Math.max(10, Math.min(100, 100 - (moves - cfg.pairs) * 6)));
+    }
   }, [won]); // eslint-disable-line react-hooks/exhaustive-deps
   const flip = (index: number) => {
     if (open.length === 2 || open.includes(index) || done.has(index)) return;
@@ -46,23 +55,33 @@ export function MemoryGame({ onStart, onFinish }: GameProps) {
       setMoves(m => m + 1);
       const match = cards[next[0]] === cards[next[1]];
       window.setTimeout(() => {
-        if (match) { setDone(current => new Set([...current, next[0], next[1]])); setStreak(s => s + 1); buzz(20); }
-        else { setStreak(0); setWrong(next); window.setTimeout(() => setWrong([]), 350); }
+        if (match) { setDone(current => new Set([...current, next[0], next[1]])); setStreak(s => s + 1); setScores(list => list.map((v, i) => i === turn ? v + 1 : v)); buzz(20); }
+        else { setStreak(0); setWrong(next); window.setTimeout(() => setWrong([]), 350); if (players > 1) setTurn(t => (t + 1) % players); }
         setOpen([]);
       }, match ? 420 : 750);
     }
   };
-  const again = () => { onStart?.(); setCards(shuffled()); setOpen([]); setDone(new Set()); setMoves(0); setStreak(0); reported.current = false; };
+  const reset = (lv: number, pl: number) => { onStart?.(); setLevel(lv); setPlayers(pl); setCards(shuffled(LEVELS[lv].pairs)); setOpen([]); setDone(new Set()); setMoves(0); setStreak(0); setTurn(0); setScores([0, 0, 0]); reported.current = false; };
+  const top = Math.max(...scores.slice(0, players)); const winners = scores.slice(0, players).map((v, i) => v === top ? i + 1 : 0).filter(Boolean);
   return <div className="gx-wrap">
-    <Hud items={[{ label: "Moves", value: moves }, { label: "Pairs", value: `${done.size / 2}/8`, tone: "go" }, { label: "Streak", value: streak > 1 ? `🔥 ${streak}` : streak, tone: "ready" }, { label: "Best", value: best || "–" }]} />
-    <div className="mm-grid">{cards.map((face, index) => {
+    <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "center" }}>
+      {LEVELS.map((_, i) => <button key={i} className={`btn ${i === level ? "btn-ready" : "btn-ghost"}`} style={{ padding: "5px 11px", fontSize: ".62rem" }} onClick={() => reset(i, players)}>Level {i + 1}</button>)}
+    </div>
+    <div style={{ display: "flex", gap: 6, justifyContent: "center" }}>
+      {[1, 2, 3].map(n => <button key={n} className={`btn ${n === players ? "btn-go" : "btn-ghost"}`} style={{ padding: "5px 12px", fontSize: ".62rem" }} onClick={() => reset(level, n)}>{n} player{n > 1 ? "s" : ""}</button>)}
+    </div>
+    {players === 1
+      ? <Hud items={[{ label: "Moves", value: moves }, { label: "Pairs", value: `${done.size / 2}/${cfg.pairs}`, tone: "go" }, { label: "Streak", value: streak > 1 ? `🔥 ${streak}` : streak, tone: "ready" }, { label: "Best", value: best || "–" }]} />
+      : <div className="gx-hud">{Array.from({ length: players }, (_, i) => <div key={i} className="gx-chip" style={{ borderColor: turn === i && !won ? PLAYER_TONE[i] : undefined, boxShadow: turn === i && !won ? `0 0 12px ${PLAYER_TONE[i]}` : undefined }}><small>{turn === i && !won ? "▶ " : ""}Player {i + 1}</small><b style={{ color: PLAYER_TONE[i] }}>{scores[i]}</b></div>)}</div>}
+    <div className="mm-grid" style={{ gridTemplateColumns: `repeat(${cfg.cols}, minmax(0, 1fr))`, maxWidth: cfg.cols >= 5 ? 420 : 360, margin: "0 auto", width: "100%" }}>{cards.map((face, index) => {
       const shown = open.includes(index) || done.has(index);
-      return <button key={index} className={`mm-card${shown ? " flip" : ""}${done.has(index) ? " matched" : ""}${wrong.includes(index) ? " wrong" : ""}`} onClick={() => flip(index)} aria-label={shown ? face : "Hidden card"}>
+      return <button key={index} className={`mm-card${shown ? " flip" : ""}${done.has(index) ? " matched" : ""}${wrong.includes(index) ? " wrong" : ""}`} onClick={() => flip(index)} aria-label={shown ? face : "Hidden card"} style={{ fontSize: cfg.pairs > 12 ? "1.05rem" : undefined }}>
         <span className="mm-in"><span className="mm-back"><i>3</i></span><span className="mm-front">{face}</span></span>
       </button>;
     })}</div>
-    {won && <div className="gx-banner win">🎉 All matched in {moves} moves{best === moves ? " · new best!" : ""}</div>}
-    <Footer text="Find all 8 pairs. Fewer moves = more points (best: 100)." onAgain={again} />
+    {won && <div className="gx-banner win">{players === 1 ? `🎉 All matched in ${moves} moves${best === moves ? " · new best!" : ""}` : winners.length > 1 ? `🤝 Draw between players ${winners.join(" & ")}` : `🏆 Player ${winners[0]} wins with ${top} pairs`}</div>}
+    {won && level < LEVELS.length - 1 && <button className="btn btn-ready gx-big" onClick={() => reset(level + 1, players)}>Next level</button>}
+    <Footer text={players === 1 ? `Find all ${cfg.pairs} pairs. Fewer moves = more points (best: 100). 6 levels get bigger.` : "Match a pair to score and play again. A wrong flip passes the turn to the next player."} onAgain={() => reset(level, players)} />
   </div>;
 }
 
@@ -136,16 +155,16 @@ export function Game2048({ onStart, onFinish }: GameProps) {
 }
 
 /* ───────────── 3. Matatu Snake: levels, roadworks, power-ups, combos ───────────── */
-const N = 18;
+const NX = 14, NY = 22; // a tall road grid that fills the phone screen
 type Pt = [number, number];
 type Power = { kind: "shield" | "slow" | "double"; at: Pt; expires: number };
 type Pop = { id: number; x: number; y: number; text: string };
 const POWER_ICON = { shield: "🛡️", slow: "⏱️", double: "✨" } as const;
 const same = (a: Pt, b: Pt) => a[0] === b[0] && a[1] === b[1];
-const START_SNAKE = (): Pt[] => [[9, 9], [8, 9], [7, 9]];
+const START_SNAKE = (): Pt[] => [[5, 11], [4, 11], [3, 11]];
 
-type SnakeState = { snake: Pt[]; food: Pt; obstacles: Pt[]; power: Power | null; shield: boolean; slowUntil: number; doubleUntil: number; combo: number; lastEat: number; score: number; eaten: number; level: number };
-const freshSnake = (): SnakeState => ({ snake: START_SNAKE(), food: [13, 9], obstacles: [], power: null, shield: false, slowUntil: 0, doubleUntil: 0, combo: 1, lastEat: 0, score: 0, eaten: 0, level: 1 });
+type SnakeState = { cops: { at: Pt; expires: number }[]; snake: Pt[]; food: Pt; obstacles: Pt[]; power: Power | null; shield: boolean; slowUntil: number; doubleUntil: number; combo: number; lastEat: number; score: number; eaten: number; level: number };
+const freshSnake = (): SnakeState => ({ cops: [], snake: START_SNAKE(), food: [9, 11], obstacles: [], power: null, shield: false, slowUntil: 0, doubleUntil: 0, combo: 1, lastEat: 0, score: 0, eaten: 0, level: 1 });
 
 export function SnakeGame({ onStart, onFinish }: GameProps) {
   const g = useRef<SnakeState>(freshSnake());
@@ -169,7 +188,7 @@ export function SnakeGame({ onStart, onFinish }: GameProps) {
 
   const freeSpot = (state: SnakeState, margin = 0): Pt => {
     for (let tries = 0; tries < 200; tries++) {
-      const spot: Pt = [Math.floor(Math.random() * N), Math.floor(Math.random() * N)];
+      const spot: Pt = [Math.floor(Math.random() * NX), Math.floor(Math.random() * NY)];
       const head = state.snake[0];
       if (margin && Math.abs(spot[0] - head[0]) + Math.abs(spot[1] - head[1]) < margin) continue;
       if (state.snake.some(p => same(p, spot)) || state.obstacles.some(p => same(p, spot)) || same(state.food, spot) || (state.power && same(state.power.at, spot))) continue;
@@ -191,13 +210,17 @@ export function SnakeGame({ onStart, onFinish }: GameProps) {
       if (!pausedRef.current) {
         dir.current = queued.current;
         let head: Pt = [s.snake[0][0] + dir.current[0], s.snake[0][1] + dir.current[1]];
-        const wall = head[0] < 0 || head[1] < 0 || head[0] >= N || head[1] >= N;
+        s.cops = s.cops.filter(c => c.expires > now);
+        const copHit = s.cops.findIndex(c => same(c.at, head));
+        const wall = head[0] < 0 || head[1] < 0 || head[0] >= NX || head[1] >= NY;
         const rock = !wall && s.obstacles.findIndex(p => same(p, head));
         const body = !wall && s.snake.slice(0, -1).some(p => same(p, head));
-        if (wall || (typeof rock === "number" && rock >= 0) || body) {
+        if (copHit >= 0 && !s.shield) { overRef.current = true; setOver(true); setFlash("Impounded! You picked a cop"); buzz([60, 40, 90]); force(v => v + 1); return; }
+        if (copHit >= 0) { s.cops.splice(copHit, 1); s.shield = false; setFlash("Shield saved you from a cop"); window.setTimeout(() => setFlash(""), 900); }
+        else if (wall || (typeof rock === "number" && rock >= 0) || body) {
           if (s.shield) {
             s.shield = false; buzz(30); setFlash("Shield used!"); window.setTimeout(() => setFlash(""), 900);
-            if (wall) head = [(head[0] + N) % N, (head[1] + N) % N];
+            if (wall) head = [(head[0] + NX) % NX, (head[1] + NY) % NY];
             else if (typeof rock === "number" && rock >= 0) s.obstacles.splice(rock, 1);
           } else { overRef.current = true; setOver(true); buzz([60, 40, 90]); force(v => v + 1); return; }
         }
@@ -221,11 +244,12 @@ export function SnakeGame({ onStart, onFinish }: GameProps) {
             for (let i = 0; i < 2 + Math.min(level, 4); i++) s.obstacles.push(freeSpot(s, 5));
           }
           s.food = freeSpot(s);
+          if (s.eaten % 3 === 0 && s.cops.length < 2) { s.cops.push({ at: freeSpot(s, 4), expires: now + 9000 }); setFlash("A cop popped up! Do not pick him"); window.setTimeout(() => setFlash(""), 1200); }
           if (s.eaten % 4 === 0 && !s.power) s.power = { kind: (["shield", "slow", "double"] as const)[Math.floor(Math.random() * 3)], at: freeSpot(s), expires: now + 10000 };
         } else if (now - s.lastEat > 5000) s.combo = 1;
         force(v => v + 1);
       }
-      const delay = Math.max(70, 190 - g.current.level * 9 - g.current.eaten * 2) + (Date.now() < g.current.slowUntil ? 70 : 0);
+      const delay = Math.max(150, 300 - g.current.level * 8 - g.current.eaten * 2) + (Date.now() < g.current.slowUntil ? 80 : 0);
       timer = window.setTimeout(stepOnce, delay);
     };
     timer = window.setTimeout(stepOnce, 400);
@@ -251,14 +275,15 @@ export function SnakeGame({ onStart, onFinish }: GameProps) {
       <button className="sn-pause" onClick={() => setPaused(p => !p)} aria-label={paused ? "Resume" : "Pause"}>{paused ? <Play size={13} /> : <Pause size={13} />}</button>
     </div>
     <div className="sn-board" onTouchStart={event => { touch.current = [event.touches[0].clientX, event.touches[0].clientY]; }} onTouchEnd={event => { if (!touch.current) return; const dx = event.changedTouches[0].clientX - touch.current[0], dy = event.changedTouches[0].clientY - touch.current[1]; touch.current = null; if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) return; turn(Math.abs(dx) > Math.abs(dy) ? [dx > 0 ? 1 : -1, 0] : [0, dy > 0 ? 1 : -1]); }}>
-      <svg viewBox={`0 0 ${N} ${N}`} role="img" aria-label="Nairobi road grid. Drive the matatu to the waiting passengers and avoid roadworks.">
+      <svg viewBox={`0 0 ${NX} ${NY}`} role="img" aria-label="Nairobi road grid. Drive the matatu to the waiting passengers and avoid roadworks.">
         <defs>
           <linearGradient id="sn-road" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#16283a" /><stop offset="1" stopColor="#0a1420" /></linearGradient>
           <radialGradient id="sn-glow"><stop offset="0" stopColor="#fde68a" stopOpacity=".9" /><stop offset="1" stopColor="#f59e0b" stopOpacity="0" /></radialGradient>
         </defs>
-        <rect width={N} height={N} fill="url(#sn-road)" />
-        {[3, 9, 15].map(pos => <g key={pos}><path d={`M${pos + .5} 0V18 M0 ${pos + .5}H18`} stroke="#22344a" strokeWidth="1" /><path d={`M${pos + .5} 0V18 M0 ${pos + .5}H18`} stroke="#f5b301" strokeWidth=".05" strokeDasharray=".3 .3" opacity=".8" /></g>)}
+        <rect width={NX} height={NY} fill="url(#sn-road)" />
+        {[3, 9, 15].filter(pos => pos < NX).map(pos => <g key={pos}><path d={`M${pos + .5} 0V${NY} M0 ${pos + .5}H${NX}`} stroke="#22344a" strokeWidth="1" /><path d={`M${pos + .5} 0V18 M0 ${pos + .5}H18`} stroke="#f5b301" strokeWidth=".05" strokeDasharray=".3 .3" opacity=".8" /></g>)}
         {s.obstacles.map(([x, y], i) => <g key={`rw-${i}`}><rect x={x + .08} y={y + .08} width=".84" height=".84" rx=".14" fill="#7c2d12" stroke="#fb923c" strokeWidth=".07" /><path d={`M${x + .1} ${y + .9} L${x + .9} ${y + .1}`} stroke="#fde047" strokeWidth=".12" /><text x={x + .5} y={y + .72} textAnchor="middle" fontSize=".6">🚧</text></g>)}
+        {s.cops.map((c, i) => <g key={`cop-${i}`}><circle cx={c.at[0] + .5} cy={c.at[1] + .5} r=".48" fill="#1d4ed8" stroke="#bfdbfe" strokeWidth=".08"><animate attributeName="fill" values="#1d4ed8;#dc2626;#1d4ed8" dur=".6s" repeatCount="indefinite" /></circle><text x={c.at[0] + .5} y={c.at[1] + .78} textAnchor="middle" fontSize=".7">👮</text></g>)}
         {s.power && <g><circle cx={s.power.at[0] + .5} cy={s.power.at[1] + .5} r=".85" fill="url(#sn-glow)"><animate attributeName="opacity" values=".4;1;.4" dur=".8s" repeatCount="indefinite" /></circle><text x={s.power.at[0] + .5} y={s.power.at[1] + .78} textAnchor="middle" fontSize=".8">{POWER_ICON[s.power.kind]}</text></g>}
         {s.snake.slice(1).map(([x, y], i) => <g key={`bus-${i}`} opacity={1 - i * .015}><rect x={x + .08} y={y + .1} width=".84" height=".8" rx=".22" fill={i % 2 ? "#15803d" : "#16a34a"} stroke="#bbf7d0" strokeWidth=".06" /><rect x={x + .2} y={y + .22} width=".6" height=".22" rx=".06" fill="#0b1b16" opacity=".75" /></g>)}
         <g transform={`translate(${s.snake[0][0] + .5} ${s.snake[0][1] + .5}) rotate(${angle})`}>
@@ -274,7 +299,7 @@ export function SnakeGame({ onStart, onFinish }: GameProps) {
       {over && <div className="gx-overlay"><b>Trip ended</b><span>{s.eaten} passenger{s.eaten === 1 ? "" : "s"} · {s.score} points · level {s.level}</span><button className="btn btn-ready" onClick={again}>Drive again</button></div>}
     </div>
     <DPad label="Drive" onPress={d => turn({ up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[d] as Pt)} />
-    <Footer text="Pick up passengers (🧍). Chain pickups within 5 seconds for a combo up to ×5. Grab 🛡️ ⏱️ ✨ power-ups. Roadworks 🚧 appear every 5 pickups. Route King: 5 points per passenger." onAgain={again} />
+    <Footer text="Pick up passengers (🧍). Chain pickups within 5 seconds for a combo up to ×5. Grab 🛡️ ⏱️ ✨ power-ups. Roadworks 🚧 appear every 5 pickups. A cop 👮 pops up now and then: pick him and you are impounded. Route King: 5 points per passenger." onAgain={again} />
   </div>;
 }
 

@@ -229,7 +229,7 @@ export default function FlyPage() {
     // A slower route preview lets travellers notice each attraction as the marker reaches it.
     const stops = paths.map((path, index) => animateRoute(map, `fly-anim-${index}`, path, {
       color: tab === "sgr" ? "#d97706" : "#16a34a", kind: tab === "sgr" ? "train" : "plane", seconds: tab === "sgr" ? 110 : tab === "domestic" ? 55 : 30,
-      sights: sightsAlongPath(path, tab === "sgr" ? 25 : 45, 5).map(item => ({ ...item, onOpen: sight => setLocation(`/explore?sight=${encodeURIComponent(sight.id)}`) })),
+      sights: (tab === "sgr" ? [] : sightsAlongPath(path, 45, 5)).map(item => ({ ...item, onOpen: sight => setLocation(`/explore?sight=${encodeURIComponent(sight.id)}`) })),
     }));
     if (tab !== "sgr" && lines.length) {
       const first = lines[0][0], last = lines[0][lines[0].length - 1];

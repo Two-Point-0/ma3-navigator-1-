@@ -11,6 +11,7 @@ import { AuthProvider, useAuthContext } from "@/context/AuthContext";
 import Onboarding, { useOnboarding } from "@/components/Onboarding";
 import { HelpProvider, useHelp } from "@/lib/help";
 import GlobalHelpSheet from "@/components/GlobalHelpSheet";
+import Logo3 from "@/components/Logo3";
 
 const LoginPage = lazy(() => import("@/pages/Login"));
 const HomePage = lazy(() => import("@/pages/Home"));
@@ -57,7 +58,7 @@ function TopBar() {
       <div style={{ textAlign: "center" }}>
         <div className="app-logo">
           <span style={{ color: "var(--white)" }}>Ma</span>
-          <span className={`logo-3${spin ? " logo-3-spin" : ""}`}>3</span>
+          <span style={{ display: "inline-flex", marginLeft: 3, transform: "translateY(1px)" }}><Logo3 key={location} height={22} play={spin} slow={0.55} /></span>
         </div>
         <span className="logo-sub">Move · Market · Mirth</span>
       </div>
@@ -106,7 +107,7 @@ function Loader() {
   if (done) return null;
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 20000, background: "var(--ink)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", opacity: fade ? 0 : 1, transition: "opacity .6s" }}>
-      <div className="ld-logo"><span className="ld-ma">Ma</span><span className="ld-3"><span className="ld-base">3</span><span className="ld-fill">3</span></span></div>
+      <div className="ld-logo"><span className="ld-ma">Ma</span><span style={{ marginLeft: 8, display: "inline-flex" }}><Logo3 height={78} play slow={2.2} start={0.45} /></span></div>
       <div style={{ width: 170, height: 3, background: "var(--glass2)", borderRadius: 99, marginTop: "1.4rem", overflow: "hidden" }}>
         <div className="ld-bar" />
       </div>

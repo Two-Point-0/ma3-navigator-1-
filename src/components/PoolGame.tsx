@@ -29,7 +29,8 @@ export default function PoolGame({ onStart, onFinish }: { onStart?: () => void; 
   const moving = useRef(false);
   const turn = useRef(0); // 0 = you / player 1, 1 = computer / player 2
   const groups = useRef<(Group | null)[]>([null, null]);
-  const aim = useRef<{ x: number; y: number } | null>(null);
+  const aimAng = useRef<number>(-Math.PI / 2); // direction the cue points; set by touching the table
+  const pull = useRef(0); // 0..1 how far the cue is drawn back; set by dragging the power pad
   const powerRef = useRef<HTMLDivElement>(null);
   const shot = useRef<{ first: number | null; potted: number[]; player: number } | null>(null);
   const over = useRef(false);
@@ -46,9 +47,9 @@ export default function PoolGame({ onStart, onFinish }: { onStart?: () => void; 
   const remaining = (g: Group | null) => g ? balls.current.filter(b => !b.in && groupOf(b.n) === g).length : 7;
 
   const start = (m: "cpu" | "pass") => {
-    balls.current = rack(); turn.current = 0; groups.current = [null, null]; over.current = false; moving.current = false; shot.current = null; aim.current = null;
+    balls.current = rack(); turn.current = 0; groups.current = [null, null]; over.current = false; moving.current = false; shot.current = null; aimAng.current = -Math.PI / 2; pull.current = 0;
     setMode(m); modeRef.current = m; onStart?.();
-    say(m === "cpu" ? "Your break. Drag back from the white ball and let go." : "Player 1 breaks. Drag back from the white ball.");
+    say(m === "cpu" ? "Your break. Touch the table to aim, then pull the power pad back and let go." : "Player 1 breaks. Touch the table to aim, then pull the power pad back.");
   };
 
   const finish = (winner: number, why: string) => {
@@ -164,10 +165,10 @@ export default function PoolGame({ onStart, onFinish }: { onStart?: () => void; 
       for (const [px, py] of POCKETS) { const pg = ctx.createRadialGradient(px, py, 2, px, py, POCKET); pg.addColorStop(0, "#000"); pg.addColorStop(.75, "#0a0a0a"); pg.addColorStop(1, "#2b1a0c"); ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(px, py, POCKET * .9, 0, 7); ctx.fill(); }
       const cueBall = balls.current[0];
       // aim line, ghost ball and a preview of where the object ball will go
-      if (aim.current && !moving.current && !over.current && !cueBall.in) {
-        const dx = cueBall.x - aim.current.x, dy = cueBall.y - aim.current.y, len = Math.min(Math.hypot(dx, dy), 130);
-        if (len > 4) {
-          const ang = Math.atan2(dy, dx), ux = Math.cos(ang), uy = Math.sin(ang);
+      if (!moving.current && !over.current && !cueBall.in && canAim()) {
+        const len = 12 + pull.current * 70;
+        {
+          const ang = aimAng.current, ux = Math.cos(ang), uy = Math.sin(ang);
           let hit: { t: number; ball: Ball } | null = null;
           for (const bl of balls.current) {
             if (bl.in || bl.n === 0) continue;
@@ -204,7 +205,7 @@ export default function PoolGame({ onStart, onFinish }: { onStart?: () => void; 
         const sh = ctx.createRadialGradient(b.x - R * .35, b.y - R * .4, 1, b.x, b.y, R); sh.addColorStop(0, "rgba(255,255,255,.85)"); sh.addColorStop(.3, "rgba(255,255,255,.08)"); sh.addColorStop(.75, "rgba(0,0,0,.18)"); sh.addColorStop(1, "rgba(0,0,0,.55)");
         ctx.fillStyle = sh; ctx.beginPath(); ctx.arc(b.x, b.y, R, 0, 7); ctx.fill();
       }
-      if (powerRef.current) { const a2 = aim.current; const l = a2 ? Math.min(Math.hypot(cueBall.x - a2.x, cueBall.y - a2.y), 130) / 130 : 0; (powerRef.current.firstChild as HTMLElement).style.width = `${Math.round(l * 100)}%`; }
+      if (powerRef.current) { const l = pull.current; (powerRef.current.firstChild as HTMLElement).style.width = `${Math.round(l * 100)}%`; }
     };
     const computerShot = () => {
       if (over.current) return;
@@ -228,7 +229,7 @@ export default function PoolGame({ onStart, onFinish }: { onStart?: () => void; 
       }
       const ang = (best ? best.ang : Math.atan2(targets[0].y - cue.y, targets[0].x - cue.x)) + (Math.random() - .5) * 0.07;
       const power = Math.min(MAX_POWER, 7 + (best ? best.dist : 200) / 28);
-      aim.current = null;
+      pull.current = 0;
       fire(ang, power);
     };
     raf = requestAnimationFrame(step);
@@ -247,19 +248,22 @@ export default function PoolGame({ onStart, onFinish }: { onStart?: () => void; 
     return { x: ((u + w / 2) / w) * W, y: ((v + h / 2) / h) * H };
   };
   const canAim = () => !moving.current && !over.current && (modeRef.current === "pass" || turn.current === 0);
-  const down = (e: React.PointerEvent) => { if (!canAim()) return; (e.target as Element).setPointerCapture?.(e.pointerId); aim.current = point(e); };
-  const move = (e: React.PointerEvent) => { if (aim.current && canAim()) aim.current = point(e); };
-  const up = () => {
-    if (!aim.current || !canAim()) { aim.current = null; return; }
-    const cue = balls.current[0], dx = cue.x - aim.current.x, dy = cue.y - aim.current.y, len = Math.hypot(dx, dy);
-    aim.current = null;
-    if (len < 8) return;
-    fire(Math.atan2(dy, dx), Math.min(MAX_POWER, (Math.min(len, 130) / 130) * MAX_POWER));
+  const aimAt = (e: React.PointerEvent) => { const t = point(e), c = balls.current[0]; if (Math.hypot(t.x - c.x, t.y - c.y) > 6) aimAng.current = Math.atan2(t.y - c.y, t.x - c.x); };
+  const down = (e: React.PointerEvent) => { if (!canAim()) return; (e.target as Element).setPointerCapture?.(e.pointerId); aimAt(e); };
+  const move = (e: React.PointerEvent) => { if ((e.buttons || e.pointerType === "touch") && canAim()) aimAt(e); };
+  // The power pad: pull down like drawing back a cue, let go to shoot.
+  const padStart = useRef<number | null>(null);
+  const padDown = (e: React.PointerEvent) => { if (!canAim()) return; (e.target as Element).setPointerCapture?.(e.pointerId); padStart.current = e.clientY; pull.current = 0; };
+  const padMove = (e: React.PointerEvent) => { if (padStart.current === null) return; pull.current = Math.max(0, Math.min(1, (e.clientY - padStart.current) / 110)); };
+  const padUp = () => {
+    if (padStart.current === null) return;
+    padStart.current = null; const p = pull.current; pull.current = 0;
+    if (p > 0.06 && canAim()) fire(aimAng.current, Math.max(3, p * MAX_POWER));
   };
 
   if (mode === "menu") return <div style={{ display: "grid", gap: 12, maxWidth: 520, width: "100%", margin: "0 auto" }}>
     <div style={{ textAlign: "center" }}><div style={{ fontSize: "2.4rem" }}>🎱</div><h3 style={{ margin: "4px 0", fontFamily: "var(--font-display)" }}>Pool · 8-ball</h3>
-      <p style={{ margin: 0, fontSize: ".66rem", color: "var(--muted2)" }}>Pot all your balls (spots or stripes), then the black 8. Drag back from the white ball like a catapult and let go. Potting the white ball or hitting the wrong ball first is a foul.</p></div>
+      <p style={{ margin: 0, fontSize: ".66rem", color: "var(--muted2)" }}>Pot all your balls (spots or stripes), then the black 8. Touch the table to aim the cue (slide your finger to turn it). Then drag the power pad down to draw the cue back and let go to shoot. Potting the white ball or hitting the wrong ball first is a foul.</p></div>
     <button className="btn btn-go" style={{ padding: 12 }} onClick={() => start("cpu")}>Play the computer</button>
     <button className="btn btn-ready" style={{ padding: 12 }} onClick={() => start("pass")}>Two players, one phone</button>
   </div>;
@@ -270,15 +274,16 @@ export default function PoolGame({ onStart, onFinish }: { onStart?: () => void; 
     <span className="pl-tray">{groups.current[p] ? balls.current.filter(b => b.in && groupOf(b.n) === groups.current[p]).map(b => <i key={b.n} style={{ background: COLOURS[b.n] }} />) : null}</span>
   </span>;
   return <div style={{ display: "grid", gap: 8, justifyItems: "center", width: "100%" }}>
-    <div style={{ display: "flex", justifyContent: "space-between", width: "min(100%, calc((100dvh - 230px) * 0.536))" }}>{tray(0)}{tray(1)}</div>
+    <div style={{ display: "flex", justifyContent: "space-between", width: "min(100%, calc((100dvh - 300px) * 0.536))" }}>{tray(0)}{tray(1)}</div>
     <p aria-live="polite" style={{ margin: 0, fontSize: ".64rem", color: "#cffafe", textAlign: "center", minHeight: 30 }}>{status}</p>
-    <div style={{ perspective: PERSPECTIVE, width: "min(100%, calc((100dvh - 230px) * 0.536))", padding: "6px 0 26px" }}>
+    <div style={{ perspective: PERSPECTIVE, width: "min(100%, calc((100dvh - 300px) * 0.536))", padding: "6px 0 26px" }}>
       <div ref={frameRef} style={{ width: "100%", aspectRatio: `${W}/${H}`, transform: `rotateX(${(TILT * 180 / Math.PI).toFixed(1)}deg)`, transformOrigin: "50% 50%", filter: "drop-shadow(0 26px 22px rgba(0,0,0,.65))" }}>
-        <canvas ref={canvasRef} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+        <canvas ref={canvasRef} onPointerDown={down} onPointerMove={move} 
           style={{ width: "100%", height: "100%", display: "block", touchAction: "none", borderRadius: 18 }} />
       </div>
     </div>
     <div className="pl-power" ref={powerRef} aria-label="Shot power"><i /></div>
+    <div onPointerDown={padDown} onPointerMove={padMove} onPointerUp={padUp} onPointerCancel={padUp} style={{ width: "min(100%, 340px)", height: 64, borderRadius: 14, border: "1.5px dashed var(--ready)", background: "rgba(217,119,6,.10)", display: "grid", placeItems: "center", touchAction: "none", userSelect: "none", color: "var(--ready)", fontSize: ".7rem", fontWeight: 800 }}>⬇ Drag down to pull the cue back, release to shoot</div>
     <div style={{ display: "flex", gap: 8 }}>
       <button className="btn btn-ghost" style={{ padding: "7px 14px" }} onClick={() => start(mode as "cpu" | "pass")}>New game</button>
       <button className="btn btn-ghost" style={{ padding: "7px 14px" }} onClick={() => setMode("menu")}>Change mode</button>

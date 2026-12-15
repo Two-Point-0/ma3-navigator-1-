@@ -18,7 +18,7 @@ const kes = (n: number) => `KES ${Math.round(n).toLocaleString()}`;
 
 export default function TripsPage() {
   const { user } = useAuthContext();
-  const signedIn = Boolean(user && !user.is_anonymous);
+  const signedIn = Boolean(user);
   const [tab, setTab] = useState<string>("routes");
   const [role, setRole] = useState<Ma3Role>(() => (localStorage.getItem(ROLE_STORAGE_KEY) || "passenger") as Ma3Role);
   const [routes, setRoutes] = useState<Saved[]>([]);

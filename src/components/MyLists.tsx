@@ -11,7 +11,7 @@ type SavedList = { id: string; name: string; join_code: string | null; items: Sh
 /** Named shopping lists. Save your basket under a name, load it later, and share it with friends by a 6-letter code. */
 export default function MyLists() {
   const { user } = useAuthContext();
-  const signedIn = Boolean(user && !user.is_anonymous);
+  const signedIn = Boolean(user);
   const { items, replaceItems } = useShoppingBasket();
   const [lists, setLists] = useState<SavedList[]>([]);
   const [name, setName] = useState(""); const [code, setCode] = useState(""); const [open, setOpen] = useState<string | null>(null); const [busy, setBusy] = useState(false);

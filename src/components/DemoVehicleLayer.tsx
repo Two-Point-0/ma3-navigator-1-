@@ -82,7 +82,7 @@ export default function DemoVehicleLayer({ map, legs, onStatus, parcelMode = fal
   const parcelModeRef = useRef(parcelMode); parcelModeRef.current = parcelMode;
   const pickRef = useRef(onPickParcel); pickRef.current = onPickParcel;
   const { user } = useAuthContext();
-  const signedIn = Boolean(user && !user.is_anonymous);
+  const signedIn = Boolean(user);
   const [rows, setRows] = useState<Row[]>([]);
   const markers = useRef<Map<string, maplibregl.Marker>>(new Map());
   const popup = useRef<maplibregl.Popup | null>(null);

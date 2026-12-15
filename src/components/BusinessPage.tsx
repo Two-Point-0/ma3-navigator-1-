@@ -16,7 +16,7 @@ const label = (id: string) => LOCAL_CATEGORIES.find(item => item.id === id)?.lab
 /** One scrollable page for a business. Text is real text (always sharp). The old poster is one tap away. */
 export default function BusinessPage({ business, onClose, onEdit, children }: { business: LocalBusiness; onClose: () => void; onEdit?: () => void; children?: ReactNode }) {
   const { user } = useAuthContext();
-  const signedIn = Boolean(user && !user.is_anonymous);
+  const signedIn = Boolean(user);
   const plan = planOf(business.category);
   const Icon = localCategoryIcon(business.category);
   const [full, setFull] = useState<LocalBusiness>(business);

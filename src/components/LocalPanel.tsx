@@ -58,7 +58,7 @@ function LocalPanelInner({ map, userLocation, requestLocation, fixedCategory, se
   const [mode, setMode] = useState<Mode>("choose");
   const [isAdmin, setIsAdmin] = useState(false);
   const [adminAll, setAdminAll] = useState(false);
-  const signedIn = Boolean(user && !user.is_anonymous);
+  const signedIn = Boolean(user);
 
   // ---- shop ----
   const [query, setQuery] = useState("");

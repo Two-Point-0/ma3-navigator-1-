@@ -56,7 +56,6 @@ html, body { margin:0; padding:0; background:var(--ink); color:var(--white);
   display:flex; align-items:center; justify-content:center; padding:0 1rem; }
 .app-logo { font-family:var(--font-display); font-size:1.4rem; font-weight:900; letter-spacing:-.02em;
   display:flex; align-items:center; justify-content:center; gap:1px; line-height:1; }
-.logo-3 { color:var(--ready); display:inline-block; transform-origin:center 60%; }
 .logo-sub { font-size:.46rem; font-weight:400; letter-spacing:.18em; text-transform:uppercase;
   color:var(--muted); display:block; margin-top:2px; padding-left:.18em; text-align:center; }
 .token-pill { display:flex; align-items:center; gap:5px;
@@ -144,7 +143,7 @@ label { font-size:.56rem; font-weight:700; letter-spacing:.18em; text-transform:
 .bpanel.open { transform:none; }
 .market-page > .inner > section[style*="position: fixed"]::before { content:""; position:absolute; top:0; left:12%; right:12%; height:1px; background:linear-gradient(90deg,transparent,rgba(125,211,252,.7),rgba(196,181,253,.8),transparent); box-shadow:0 0 16px rgba(125,211,252,.35); pointer-events:none; }
 .page-bottom-sheet { background:rgba(12,14,24,.54)!important; backdrop-filter:blur(20px) saturate(155%); -webkit-backdrop-filter:blur(20px) saturate(155%); border:1px solid var(--border2); border-bottom:0; border-radius:22px 22px 0 0; box-shadow:0 -10px 34px rgba(0,0,0,.22); }
-.bpanel-scroll { overflow-y:auto; scrollbar-width:none; flex:1; }
+.bpanel-scroll { overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; scrollbar-width:none; flex:1; }
 .bpanel-scroll::-webkit-scrollbar { display:none; }
 .bpanel-head { padding:4px 14px 10px; flex-shrink:0; }
 .handle { width:36px; height:4px; border-radius:99px; background:var(--border2); margin:10px auto 6px; }
@@ -195,8 +194,8 @@ label { font-size:.56rem; font-weight:700; letter-spacing:.18em; text-transform:
 }
 
 /* Top 3 tabs: neutral until tapped. The tapped tab turns red. */
-.page-tab { color: #e8eaf2; border-color: rgba(255,255,255,.16); background: rgba(8,8,16,.78); box-shadow: 0 2px 10px rgba(0,0,0,.35); }
-.page-tab svg { color: #9aa3b8; }
+.page-tab { color: #f4f6fb; border-color: rgba(255,255,255,.38); background: linear-gradient(180deg, #4b5263, #363c4b); box-shadow: 0 3px 12px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.18); }
+.page-tab svg { color: #cdd3e2; }
 .page-tab.active { color: #fff; background: rgba(239,68,68,.22); border-color: var(--stop);
   box-shadow: 0 0 14px rgba(239,68,68,.5), inset 0 0 8px rgba(239,68,68,.2); transition: background .3s, border-color .3s, box-shadow .3s; }
 .page-tab.active svg { color: var(--stop); }
@@ -657,28 +656,31 @@ html, body, #root, .bottom-nav, .bn, .page-tabs, .page-tabs *, .top-bar, header,
 .bottom-nav-solid .bn-home .bn-lbl { display: block; }
 
 /* ───────── Opening animation and page-change spin ───────── */
-@property --sw { syntax: "<number>"; inherits: false; initial-value: 0; }
-.ld-logo { display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-size: 5rem; font-weight: 900; letter-spacing: -.03em; line-height: 1; color: var(--white); perspective: 600px; }
-.ld-3 { position: relative; display: inline-block; transform-origin: 50% 58%; animation: ld-turn 3.6s cubic-bezier(.45,.05,.3,1) .3s both; }
-.ld-base { color: rgba(255,255,255,.1); }
-.ld-fill { position: absolute; inset: 0; color: transparent; background: conic-gradient(from 0deg at 50% 58%, var(--stop) 0deg 120deg, var(--ready) 120deg 240deg, var(--go) 240deg 360deg); -webkit-background-clip: text; background-clip: text;
-  -webkit-mask-image: conic-gradient(from 0deg at 50% 58%, #000 calc(var(--sw) * 1deg), transparent 0); mask-image: conic-gradient(from 0deg at 50% 58%, #000 calc(var(--sw) * 1deg), transparent 0); animation: ld-sweep 3.6s linear .3s both; }
-@keyframes ld-sweep { from { --sw: 0; } to { --sw: 360; } }
-@keyframes ld-turn { from { transform: rotate(0); } to { transform: rotate(360deg); } }
-.ld-bar { height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, var(--stop) 0 33.3%, var(--ready) 33.3% 66.6%, var(--go) 66.6%); animation: ld-bar 3.9s linear .3s forwards; }
+/* ── Loader and logo ── */
+.ld-logo { display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-size: 5rem; font-weight: 900; letter-spacing: -.03em; line-height: 1; color: var(--white); }
+.ld-ma { animation: ld-ma .9s ease both; }
+@keyframes ld-ma { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.l3-wipe { transform-box: fill-box; transform-origin: 0 50%; animation-name: l3-wipe; animation-timing-function: linear; animation-fill-mode: both; }
+@keyframes l3-wipe { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.ld-bar { height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, var(--stop) 0 33.3%, var(--ready) 33.3% 66.6%, var(--go) 66.6%); animation: ld-bar 4.2s linear .9s forwards; }
 @keyframes ld-bar { to { width: 100%; } }
 .ld-words { position: absolute; bottom: 30px; display: flex; gap: 14px; font-size: .72rem; font-weight: 800; letter-spacing: .25em; text-transform: uppercase; }
 .ld-words span { opacity: 0; animation: ld-word 1.2s ease both; }
 @keyframes ld-word { 0% { opacity: 0; transform: translateY(6px); } 30%, 100% { opacity: 1; transform: none; } }
-.app-logo { perspective: 320px; }
-.logo-3-spin { animation: logo-tri .95s ease-in-out both; }
-@keyframes logo-tri {
-  0% { transform: rotateY(0); color: var(--stop); }
-  30% { transform: rotateY(360deg); color: var(--stop); }
-  31% { color: var(--ready); }
-  63% { transform: rotateY(720deg); color: var(--ready); }
-  64% { color: var(--go); }
-  95% { transform: rotateY(1080deg); color: var(--go); }
-  100% { transform: rotateY(1080deg); color: var(--ready); }
-}
-@media (prefers-reduced-motion: reduce) { .logo-3-spin, .ld-3, .ld-fill { animation-duration: .01s; } }
+@media (prefers-reduced-motion: reduce) { .l3-wipe, .ld-ma { animation-duration: .01s !important; animation-delay: 0s !important; } }
+
+/* ── Wallet: compact like the reference, keypad always in view, numbers large ── */
+.mx-windscreen.mw-windscreen { min-height: 210px; }
+.mx-windscreen .mw-wscontent { min-height: 180px; }
+.mx-windscreen .mw-balance-big { font-size: clamp(1.8rem, 9vw, 2.4rem); }
+.mx-lights { margin: 10px 0 8px; gap: 6px 2px; }
+.mx-lens { width: 38px; height: 38px; border-width: 2px; }
+.mx-lens svg { width: 16px; height: 16px; }
+.mx-light small { font-size: .5rem; }
+.mx-grille { background: #22c55e; padding: 26px 16px 12px; }
+.mx-grille::before { background-color: #060b0c; }
+.mx-key { height: 50px; background: linear-gradient(180deg, rgba(120,140,160,.30), rgba(30,40,52,.85)); border-width: 1.5px; }
+.mx-key em { font-size: 1.3rem; color: #fff; text-shadow: 0 0 6px rgba(255,255,255,.35); }
+.mx-key small { font-size: .55rem; color: #cbd5e1; }
+.mx-key:disabled { opacity: .85; }
+@media (max-width: 360px) { .mx-key { height: 44px; } }

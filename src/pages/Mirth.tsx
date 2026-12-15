@@ -40,15 +40,15 @@ const GAMES: GameDef[] = [
   { id: "mchongwano", name: "Mchongwano Live", Icon: Mic2, desc: "Live roast battles and tournaments. The audience votes for the winner.", players: "Live · 2 fighters + crowd" },
   { id: "tycoon", name: "Nairobi Tycoon", Icon: Landmark, desc: "A Nairobi property-trading board game: buy estates and stages, build landmarks and collect fares.", players: "You vs bot" },
   { id: "ludo", name: "Ludo", Icon: Dices, desc: "2 to 4 players. Play the computer, pass the phone around, or join friends online with a room code.", players: "2–4 players · online" },
-  { id: "pool", name: "Pool", Icon: Target, desc: "8-ball pool. Drag back like a catapult and shoot. Play the computer or pass the phone.", players: "1–2 players" },
+  { id: "pool", name: "Pool", Icon: Target, desc: "8-ball pool. Touch to aim, drag the power pad to shoot. Play the computer or pass the phone.", players: "1–2 players" },
   { id: "chess", name: "Chess", Icon: Crown, desc: "Classic strategy: you play white against the computer.", players: "Route King" },
   { id: "trivia", name: "Trivia", Icon: Brain, desc: "Pick Kenya or world categories and a level. Five questions a round.", players: "Route King" },
-  { id: "memory", name: "Matatu Match", Icon: Puzzle, desc: "Flip cards and find all 8 pairs in the fewest moves.", players: "Route King" },
-  { id: "snake", name: "Matatu Passenger Run", Icon: Target, desc: "Drive a matatu around Nairobi stages and collect waiting passengers.", players: "Route King" },
-  { id: "whack", name: "Matatu Stage Rush", Icon: Hammer, desc: "Drive your nganya up the road. Dodge traffic, police and roadblocks and pick up roadside passengers.", players: "Arcade" },
-  { id: "blocks", name: "Matatu Blocks", Icon: Grid3x3, desc: "3D-style falling blocks. Pack full lines like a matatu at rush hour.", players: "Arcade" },
-  { id: "pacrun", name: "Matatu Pac-Run", Icon: BusFront, desc: "Collect every passenger in the maze and run from the police. Fuel cans scare them.", players: "Arcade" },
-  { id: "crush", name: "Mandazi Crush", Icon: Sparkles, desc: "Match three Kenyan snacks. Swipe to swap and chain big combos.", players: "Arcade" },
+  { id: "memory", name: "Matatu Match", Icon: Puzzle, desc: "Flip cards and find the pairs. 6 levels, and 1 to 3 players.", players: "Route King" },
+  { id: "snake", name: "Matatu Passenger Run", Icon: Target, desc: "Drive around Nairobi stages and collect waiting passengers. Watch out: if a cop pops up and you pick him, you are impounded.", players: "Route King" },
+  { id: "whack", name: "Matatu Stage Rush", Icon: Hammer, desc: "Drive your nganya up the road. Dodge traffic, avoid cops next to passengers and escape the police car chasing you.", players: "Arcade" },
+  { id: "blocks", name: "Kanairo Blocks", Icon: Grid3x3, desc: "3D-style falling blocks. Pack full lines like a matatu at rush hour.", players: "Arcade" },
+  { id: "pacrun", name: "Matatu Pac-Run", Icon: BusFront, desc: "Drive the roads, pick up every passenger and run from the cops. Grab the 💰 and they turn blue.", players: "Arcade" },
+  { id: "crush", name: "Mayai Gonga", Icon: Sparkles, desc: "Match three eggs of the same animal: chicken, duck, crocodile and more. Swipe to swap and chain big combos.", players: "Arcade" },
 ];
 // Brand colours show how much you play each game: red = not touched yet, amber = tried it, green = you play it a lot.
 const PLAYS_KEY = "ma3_game_plays";

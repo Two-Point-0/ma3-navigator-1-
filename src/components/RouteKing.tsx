@@ -36,7 +36,7 @@ export async function submitKingScore(game: string, points: number): Promise<{ o
 
 export default function RouteKing({ refreshKey }: { refreshKey: number }) {
   const { user } = useAuthContext();
-  const signedIn = Boolean(user && !user.is_anonymous);
+  const signedIn = Boolean(user);
   const [route, setRoute] = useState(() => localStorage.getItem(KING_ROUTE_KEY) ?? new URLSearchParams(window.location.search).get("route") ?? "");
   const [mode, setMode] = useState<Mode>(() => (localStorage.getItem(KING_MODE_KEY) as Mode) || "normal");
   const [rows, setRows] = useState<Row[]>([]);

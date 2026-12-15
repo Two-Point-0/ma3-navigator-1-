@@ -308,7 +308,7 @@ export default function Ma3Page() {
       const path = railPathThrough(leg.stations);
       setLineLayer(map, `rail-trip-${index}`, path, leg.line.color, 5, .96); points.push(...path);
       const flyPath = path.map(([lat, lon]) => [lon, lat] as [number, number]);
-      railAnim.current.push(animateRoute(map, `rail-anim-${index}`, flyPath, { color: leg.line.color, kind: "train", dashes: false, seconds: Math.max(80, Math.min(140, path.length * 1.0)), sights: sightsAlongPath(flyPath, 18, 4).map(item => ({ ...item, onOpen: sight => setLocation(`/explore?sight=${encodeURIComponent(sight.id)}`) })) }));
+      railAnim.current.push(animateRoute(map, `rail-anim-${index}`, flyPath, { color: leg.line.color, kind: "train", dashes: false, seconds: Math.max(80, Math.min(140, path.length * 1.0)), sights: [] }));
       leg.stations.forEach(station => stationPins.push({ id: `${leg.line.id}-${station.id}`, lat: station.lat, lon: station.lon, name: station.name, color: leg.line.color }));
     });
     setStationIcons(map, "rail-trip-stations", stationPins);

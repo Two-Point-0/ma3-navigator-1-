@@ -23,7 +23,7 @@ const mmss = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.max
 /** Entry point: sign-in check, then the 18+ rules, then the lobby, then the live arena. */
 export default function Mchongwano() {
   const { user } = useAuthContext();
-  const signedIn = Boolean(user && !user.is_anonymous);
+  const signedIn = Boolean(user);
   const [consent, setConsent] = useState<boolean | null>(null);
   const [matchId, setMatchId] = useState<string | null>(null);
   useEffect(() => { if (!supabase || !signedIn) return; void call<boolean>("has_roast_consent").then(setConsent).catch(() => setConsent(false)); }, [signedIn]);

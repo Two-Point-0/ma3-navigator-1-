@@ -12,7 +12,7 @@ type Van = { id: string; name: string };
 /** Driver side: pick one of your paid tour listings and show it live while you are driving. Nothing is stored except the latest point. */
 export function TourVanLive() {
   const { user } = useAuthContext();
-  const signedIn = Boolean(user && !user.is_anonymous);
+  const signedIn = Boolean(user);
   const [vans, setVans] = useState<Van[]>([]);
   const [vanId, setVanId] = useState("");
   const [live, setLive] = useState(false);

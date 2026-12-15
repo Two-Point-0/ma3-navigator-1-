@@ -13,7 +13,7 @@ const MEDALS = ["#facc15", "#cbd5e1", "#d97706"];
 
 export default function MirthWeeklyLeaderboard() {
   const { user } = useAuthContext();
-  const signedIn = Boolean(user && !user.is_anonymous);
+  const signedIn = Boolean(user);
   const [game, setGame] = useState("overall");
   const [rows, setRows] = useState<LeaderRow[]>([]);
   const [loading, setLoading] = useState(false);

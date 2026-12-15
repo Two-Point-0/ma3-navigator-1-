@@ -35,9 +35,10 @@ function Hold({ onHit, children, label, repeat = 110 }: { onHit: () => void; chi
 }
 
 /* ═════════════ 1. Matatu Stage Rush: a vertical road game ═════════════ */
-const RW = 320, RH = 520, ROAD_L = 40, LANE = 60, LANES = 4;
+let RH = 520; // the road is always 320 wide; its height follows the screen so the game fills it
+const RW = 320, ROAD_L = 40, LANE = 60, LANES = 4;
 const laneX = (lane: number) => ROAD_L + lane * LANE + LANE / 2;
-type Obj = { k: "car" | "police" | "cone" | "block" | "pothole" | "pax"; lane: number; y: number; w: number; h: number; color: string; mul: number; side?: 0 | 1; taken?: boolean };
+type Obj = { k: "car" | "police" | "cone" | "block" | "pothole" | "pax"; lane: number; y: number; w: number; h: number; color: string; mul: number; side?: 0 | 1; taken?: boolean; cop?: boolean };
 
 function roundRect(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
@@ -84,21 +85,29 @@ function drawTraffic(c: CanvasRenderingContext2D, o: Obj, x: number, time: numbe
     c.fillStyle = "#fcd9b6"; c.beginPath(); c.arc(0, -13 + bob, 7, 0, 7); c.fill();
     c.strokeStyle = "#fde047"; c.lineWidth = 2; c.beginPath(); c.moveTo(8, -6 + bob); c.lineTo(15, -20 + bob); c.stroke();
     c.fillStyle = "#facc15"; c.font = "bold 9px system-ui"; c.textAlign = "center"; c.fillText("STAGE", 0, -26 + bob);
+    if (o.cop) { const cx = o.side ? -20 : 20; c.fillStyle = "#1d4ed8"; roundRect(c, cx - 6, -6, 12, 18, 5); c.fill(); c.fillStyle = "#fcd9b6"; c.beginPath(); c.arc(cx, -11, 6, 0, 7); c.fill(); c.fillStyle = "#0f172a"; c.fillRect(cx - 7, -18, 14, 5); const on = Math.floor(time * 6) % 2 === 0; c.fillStyle = on ? "#ef4444" : "#3b82f6"; c.beginPath(); c.arc(cx, -24, 3, 0, 7); c.fill(); c.fillStyle = "#fff"; c.font = "bold 9px system-ui"; c.fillText("COP", cx, 26); }
   }
   c.restore();
 }
 
 export function StageRushGame({ onStart, onFinish }: GameProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const g = useRef({ lane: 2, x: laneX(2), speed: 200, dist: 0, lives: 3, pax: 0, objs: [] as Obj[], next: 0.6, inv: 0, shake: 0, t: 0, msg: "", msgT: 0 });
+  const g = useRef({ lane: 2, x: laneX(2), speed: 130, dist: 0, lives: 3, pax: 0, objs: [] as Obj[], next: 0.9, inv: 0, shake: 0, t: 0, msg: "", msgT: 0, chase: null as null | { t: number; y: number; x: number }, nextChase: 1500 });
   const [phase, setPhase] = useState<"ready" | "run" | "over">("ready");
   const [hud, setHud] = useState({ score: 0, lives: 3, pax: 0 });
   const [best, setBest] = useState(() => readBest("stagerush"));
   const touch = useRef<{ x: number; y: number } | null>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const [rh, setRh] = useState(520);
+  useEffect(() => {
+    const el = stageRef.current; if (!el) return;
+    const fit = () => { const r = el.getBoundingClientRect(); if (r.width > 40 && r.height > 40) { RH = Math.round(RW * r.height / r.width); setRh(RH); } };
+    fit(); const ro = new ResizeObserver(fit); ro.observe(el); return () => ro.disconnect();
+  }, []);
 
   const move = useCallback((delta: number) => { const s = g.current; s.lane = Math.max(0, Math.min(LANES - 1, s.lane + delta)); }, []);
   const start = () => {
-    Object.assign(g.current, { lane: 2, x: laneX(2), speed: 200, dist: 0, lives: 3, pax: 0, objs: [], next: 0.6, inv: 0, shake: 0, t: 0, msg: "", msgT: 0 });
+    Object.assign(g.current, { lane: 2, x: laneX(2), speed: 130, dist: 0, lives: 3, pax: 0, objs: [], next: 0.9, inv: 0, shake: 0, t: 0, msg: "", msgT: 0, chase: null, nextChase: 1500 });
     setHud({ score: 0, lives: 3, pax: 0 }); setPhase("run"); onStart?.();
   };
   useEffect(() => {
@@ -113,23 +122,31 @@ export function StageRushGame({ onStart, onFinish }: GameProps) {
     else if (roll < 0.52) { const gap = Math.floor(rnd(0, LANES)); for (let l = 0; l < LANES; l++) if (l !== gap) s.objs.push({ k: "block", lane: l, y, w: 56, h: 18, color: "#dc2626", mul: 1 }); }
     else if (roll < 0.66) { const gap = Math.floor(rnd(0, LANES)); for (let l = 0; l < LANES; l++) if (l !== gap) s.objs.push({ k: l === (gap + 1) % LANES ? "police" : "cone", lane: l, y, w: l === (gap + 1) % LANES ? 34 : 22, h: l === (gap + 1) % LANES ? 64 : 24, color: "#fff", mul: 1 }); }
     else if (roll < 0.78) s.objs.push({ k: "pothole", lane: Math.floor(rnd(0, LANES)), y, w: 40, h: 20, color: "#000", mul: 1 });
-    else { const side = Math.random() < 0.5 ? 0 : 1; s.objs.push({ k: "pax", lane: side ? LANES - 1 : 0, y, w: 30, h: 34, color: ["#f43f5e", "#38bdf8", "#a3e635", "#fb923c"][Math.floor(rnd(0, 4))], mul: 1, side: side as 0 | 1 }); }
+    else { const side = Math.random() < 0.5 ? 0 : 1; s.objs.push({ k: "pax", lane: side ? LANES - 1 : 0, y, w: 30, h: 34, color: ["#f43f5e", "#38bdf8", "#a3e635", "#fb923c"][Math.floor(rnd(0, 4))], mul: 1, side: side as 0 | 1, cop: Math.random() < 0.3 }); }
   };
 
   useFrame(phase === "run", dt => {
     const s = g.current; s.t += dt;
-    s.speed = Math.min(430, 200 + s.dist / 60);
+    s.speed = Math.min(300, 130 + s.dist / 90);
     s.dist += s.speed * dt; s.x += (laneX(s.lane) - s.x) * Math.min(1, dt * 14);
     s.inv = Math.max(0, s.inv - dt); s.shake = Math.max(0, s.shake - dt); s.msgT = Math.max(0, s.msgT - dt);
-    s.next -= dt; if (s.next <= 0) { spawn(s); s.next = rnd(0.55, 1.25) * (230 / s.speed) * 1.6; }
-    const py = 420;
+    s.next -= dt; if (s.next <= 0) { spawn(s); s.next = rnd(0.7, 1.4) * (230 / s.speed) * 1.6; }
+    const py = RH - 100;
+    // a police car chases from behind now and then: swerve and it misses
+    if (!s.chase && s.dist > s.nextChase) { s.chase = { t: 0, y: RH + 70, x: s.x }; s.msg = "Cops are chasing you!"; s.msgT = 1.4; buzz(40); }
+    if (s.chase) {
+      const ch = s.chase; ch.t += dt; ch.x += (s.x - ch.x) * Math.min(1, dt * 1.6);
+      const lunge = Math.floor(ch.t / 2.2) % 2 === 1; ch.y += ((lunge ? py + 6 : py + 95) - ch.y) * Math.min(1, dt * 2.4);
+      if (s.inv <= 0 && ch.y < py + 62 && Math.abs(ch.x - s.x) < 30) { s.lives--; s.inv = 1.6; s.shake = 0.45; s.msg = "Impounded! The cops caught you"; s.msgT = 1.2; buzz([60, 40, 60]); s.chase = null; s.nextChase = s.dist + 2600; }
+      else if (ch.t > 9) { s.chase = null; s.nextChase = s.dist + 2600; s.msg = "You lost the cops!"; s.msgT = 1; }
+    }
     for (const o of s.objs) o.y += s.speed * o.mul * dt;
     for (const o of s.objs) {
       if (o.taken) continue;
       const ox = o.k === "pax" ? (o.side ? RW - 20 : 20) : laneX(o.lane);
       const hitX = Math.abs(ox - s.x) < (o.w + 34) / 2 - 3, hitY = Math.abs(o.y - py) < (o.h + 64) / 2 - 4;
       if (o.k === "pax") {
-        if (Math.abs(o.y - py) < 36 && s.lane === o.lane) { o.taken = true; s.pax++; s.msg = "+10 passenger!"; s.msgT = 0.8; buzz(15); }
+        if (Math.abs(o.y - py) < 36 && s.lane === o.lane) { o.taken = true; if (o.cop) { s.lives--; s.inv = 1.6; s.shake = 0.45; s.msg = "Impounded! A cop saw you"; s.msgT = 1.2; buzz([60, 40, 60]); } else { s.pax++; s.msg = "+10 passenger!"; s.msgT = 0.8; buzz(15); } }
         continue;
       }
       if (hitX && hitY && s.inv <= 0) {
@@ -150,7 +167,7 @@ export function StageRushGame({ onStart, onFinish }: GameProps) {
   useEffect(() => {
     const el = canvas.current; if (!el) return;
     const c = el.getContext("2d"); if (!c) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1); el.width = RW * dpr; el.height = RH * dpr;
+    const dpr = Math.min(2, window.devicePixelRatio || 1); el.width = RW * dpr; el.height = Math.round(RH * dpr);
     let raf = 0;
     const draw = () => {
       const s = g.current, time = performance.now() / 1000;
@@ -175,7 +192,8 @@ export function StageRushGame({ onStart, onFinish }: GameProps) {
       for (let l = 1; l < LANES; l++) for (let y = -60 + (off % 60); y < RH; y += 60) { if (l === 2) { c.fillStyle = "#facc15"; c.fillRect(ROAD_L + l * LANE - 2, y - 30, 4, 60); c.fillStyle = "rgba(255,255,255,.55)"; } else c.fillRect(ROAD_L + l * LANE - 1.5, y, 3, 30); }
       // things on the road, far to near
       for (const o of s.objs) { if (o.taken) continue; drawTraffic(c, o, o.k === "pax" ? (o.side ? RW - 20 : 20) : laneX(o.lane), time); }
-      if (phase !== "over" || s.lives > 0) { if (!(s.inv > 0 && Math.floor(time * 12) % 2 === 0)) drawNganya(c, s.x, 420, phase === "run"); }
+      if (phase !== "over" || s.lives > 0) { if (!(s.inv > 0 && Math.floor(time * 12) % 2 === 0)) drawNganya(c, s.x, RH - 100, phase === "run"); }
+      if (s.chase) { drawTraffic(c, { k: "police", lane: 0, y: s.chase.y, w: 34, h: 64, color: "#fff", mul: 1 }, s.chase.x, time); }
       if (s.speed > 300 && phase === "run") { c.strokeStyle = "rgba(255,255,255,.18)"; c.lineWidth = 2; for (let i = 0; i < 8; i++) { const x = ROAD_L + ((i * 53 + off * 2) % (LANE * LANES)); c.beginPath(); c.moveTo(x, 20 + (i * 37) % 200); c.lineTo(x, 70 + (i * 37) % 200); c.stroke(); } }
       // dusk tint at the top so far objects fade in
       const fog = c.createLinearGradient(0, 0, 0, 140); fog.addColorStop(0, "rgba(15,23,42,.65)"); fog.addColorStop(1, "rgba(15,23,42,0)"); c.fillStyle = fog; c.fillRect(0, 0, RW, 140);
@@ -185,11 +203,11 @@ export function StageRushGame({ onStart, onFinish }: GameProps) {
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [phase]);
+  }, [phase, rh]);
 
   return <div className="gx-wrap ng-wrap">
     <Hud items={[{ label: "Score", value: hud.score }, { label: "Passengers", value: hud.pax }, { label: "Lives", value: "❤️".repeat(Math.max(0, hud.lives)) || "—" }, { label: "Best", value: best }]} />
-    <div className="ng-stage" style={{ aspectRatio: `${RW}/${RH}`, width: `min(100%, calc((100dvh - 330px) * ${RW / RH}))` }}
+    <div ref={stageRef} className="ng-stage" style={{ width: "100%", maxWidth: 460, margin: "0 auto", height: "calc(100dvh - 250px)", minHeight: 300 }}
       onPointerDown={event => { touch.current = { x: event.clientX, y: event.clientY }; }}
       onPointerUp={event => {
         const t = touch.current; touch.current = null; if (!t || phase !== "run") return;
@@ -200,12 +218,12 @@ export function StageRushGame({ onStart, onFinish }: GameProps) {
       <canvas ref={canvas} className="ng-canvas" />
       {phase !== "run" && <div className="ng-card">
         <b>{phase === "over" ? "Game over" : "Matatu Stage Rush"}</b>
-        {phase === "over" ? <p>You scored <b>{hud.score}</b> with {hud.pax} passengers.</p> : <p>Drive up the road. Swipe or tap left and right to change lane. Dodge traffic, police and roadblocks, and pick up the passengers waiting at the roadside.</p>}
+        {phase === "over" ? <p>You scored <b>{hud.score}</b> with {hud.pax} passengers.</p> : <p>Drive up the road. Swipe or tap left and right to change lane. Dodge traffic and roadblocks. Pick up passengers at the roadside, but if a cop is standing next to one, leave it: you will be impounded. A police car may chase you, so swerve!</p>}
         <button className="btn btn-ready" onClick={start}><Play size={16} /> {phase === "over" ? "Drive again" : "Start driving"}</button>
       </div>}
     </div>
     <div className="ng-pad two"><Hold label="Move left" onHit={() => move(-1)} repeat={180}><ChevronLeft size={26} /></Hold><Hold label="Move right" onHit={() => move(1)} repeat={180}><ChevronRight size={26} /></Hold></div>
-    <small className="gx-note">Tip: passengers wait on the edge lanes. Hit a car, cone, police car or barrier and you lose a heart.</small>
+    <small className="gx-note">Tip: passengers wait on the edge lanes. A cop beside a passenger means do not stop. Hit a car, cone or barrier and you lose a heart.</small>
   </div>;
 }
 
@@ -317,10 +335,10 @@ export function BlocksGame({ onStart, onFinish }: GameProps) {
   return <div className="gx-wrap ng-wrap">
     <Hud items={[{ label: "Score", value: hud.score }, { label: "Lines", value: hud.lines }, { label: "Level", value: hud.level }, { label: "Best", value: best }]} />
     <div className="ng-row">
-      <div className="ng-stage tetris" style={{ aspectRatio: `${TW}/${TH}`, width: `min(calc(100% - 110px), calc((100dvh - 370px) * ${TW / TH}))` }}>
+      <div className="ng-stage tetris" style={{ aspectRatio: `${TW}/${TH}`, width: `min(calc(100% - 110px), calc((100dvh - 285px) * ${TW / TH}))` }}>
         <canvas ref={canvas} className="ng-canvas" />
         {phase !== "run" && <div className="ng-card">
-          <b>{phase === "over" ? "Stack is full" : "Matatu Blocks"}</b>
+          <b>{phase === "over" ? "Stack is full" : "Kanairo Blocks"}</b>
           {phase === "over" ? <p>You scored <b>{hud.score}</b>.</p> : <p>Fit the falling blocks into full lines, like packing a matatu. Use the buttons or the keyboard.</p>}
           <button className="btn btn-ready" onClick={start}><Play size={16} /> {phase === "over" ? "Play again" : "Start"}</button>
         </div>}
@@ -457,16 +475,28 @@ export function PacRunGame({ onStart, onFinish }: GameProps) {
     const draw = () => {
       const s = g.current, t = performance.now() / 1000;
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
-      c.fillStyle = "#0b1020"; c.fillRect(0, 0, MW * MC, MH * MC);
-      // walls as raised blocks: a dark side face, then a lighter top face lifted up
-      for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (MAZE[y][x] === "#") {
-        c.fillStyle = "#1e3a8a"; c.fillRect(x * MC, y * MC + 4, MC, MC - 1);
-        c.fillStyle = "#3b82f6"; c.fillRect(x * MC, y * MC - 1, MC, MC - 3);
-        c.fillStyle = "#60a5fa"; c.fillRect(x * MC + 1, y * MC, MC - 2, 3);
-      }
+      // verges (the blocks between the roads) in dark green, then the roads as smooth asphalt with rounded corners
+      c.fillStyle = "#0d2a1b"; c.fillRect(0, 0, MW * MC, MH * MC);
+      for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (MAZE[y][x] === "#" && (x + y) % 3 === 0) { c.fillStyle = "rgba(34,197,94,.10)"; c.beginPath(); c.arc(x * MC + MC / 2, y * MC + MC / 2, MC * .3, 0, 7); c.fill(); }
+      const roadPass = (width: number, style: string, dash?: number[]) => {
+        c.lineCap = "round"; c.lineJoin = "round"; c.strokeStyle = style; c.lineWidth = width; c.setLineDash(dash ?? []);
+        c.beginPath();
+        for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+          if (wall(x, y)) continue;
+          const cx = x * MC + MC / 2, cy = y * MC + MC / 2;
+          c.moveTo(cx, cy); c.lineTo(cx, cy + .01);
+          if (x + 1 < MW && !wall(x + 1, y)) { c.moveTo(cx, cy); c.lineTo(cx + MC, cy); }
+          if (y + 1 < MH && !wall(x, y + 1)) { c.moveTo(cx, cy); c.lineTo(cx, cy + MC); }
+        }
+        c.stroke(); c.setLineDash([]);
+      };
+      roadPass(MC * .98, "#9ca3af");   // kerb
+      roadPass(MC * .84, "#2b2f36");   // asphalt
+      roadPass(1.2, "rgba(250,204,21,.55)", [4, 5]); // centre line
+      c.lineCap = "butt";
       if (s) {
-        c.fillStyle = "#fde68a"; s.dots.forEach(k => { const [x, y] = k.split(",").map(Number); c.beginPath(); c.arc(x * MC + MC / 2, y * MC + MC / 2 + 2, 2.2, 0, 7); c.fill(); });
-        s.pellets.forEach(k => { const [x, y] = k.split(",").map(Number); c.fillStyle = "#4ade80"; c.beginPath(); c.arc(x * MC + MC / 2, y * MC + MC / 2 + 2, 5 + Math.sin(t * 8), 0, 7); c.fill(); c.fillStyle = "#052e16"; c.font = "bold 7px system-ui"; c.textAlign = "center"; c.fillText("⛽", x * MC + MC / 2, y * MC + MC / 2 + 5); });
+        s.dots.forEach(k => { const [x, y] = k.split(",").map(Number); const cx = x * MC + MC / 2, cy = y * MC + MC / 2 + 2; c.fillStyle = ["#f43f5e", "#38bdf8", "#a3e635", "#fb923c"][(x + y) % 4]; c.fillRect(cx - 2, cy - .5, 4, 5); c.fillStyle = "#fcd9b6"; c.beginPath(); c.arc(cx, cy - 2.6, 2.1, 0, 7); c.fill(); });
+        s.pellets.forEach(k => { const [x, y] = k.split(",").map(Number); c.font = `${13 + Math.sin(t * 8)}px system-ui`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("💰", x * MC + MC / 2, y * MC + MC / 2 + 2); c.textBaseline = "alphabetic"; });
         for (const gh of s.ghosts) {
           const p = posOf(gh), x = p.x * MC + MC / 2, y = p.y * MC + MC / 2 + 2, sc = gh.scared > 0;
           const blink = sc && gh.scared < 2 && Math.floor(t * 6) % 2 === 0;
@@ -494,13 +524,13 @@ export function PacRunGame({ onStart, onFinish }: GameProps) {
 
   return <div className="gx-wrap ng-wrap">
     <Hud items={[{ label: "Score", value: hud.score }, { label: "Lives", value: "❤️".repeat(Math.max(0, hud.lives)) || "—" }, { label: "Level", value: hud.level }, { label: "Best", value: best }]} />
-    <div className="ng-stage" style={{ aspectRatio: `${MW}/${MH}`, width: `min(100%, calc((100dvh - 340px) * ${MW / MH}))` }}
+    <div className="ng-stage" style={{ aspectRatio: `${MW}/${MH}`, width: `min(100%, calc((100dvh - 280px) * ${MW / MH}))` }}
       onPointerDown={event => { touch.current = { x: event.clientX, y: event.clientY }; }}
       onPointerUp={event => { const t = touch.current; touch.current = null; if (!t) return; const dx = event.clientX - t.x, dy = event.clientY - t.y; if (Math.max(Math.abs(dx), Math.abs(dy)) < 16) return; steer(Math.abs(dx) > Math.abs(dy) ? [dx > 0 ? 1 : -1, 0] : [0, dy > 0 ? 1 : -1]); }}>
       <canvas ref={canvas} className="ng-canvas" />
       {phase !== "run" && <div className="ng-card">
-        <b>{phase === "over" ? "Caught by the police" : "Matatu Pac-Run"}</b>
-        {phase === "over" ? <p>You scored <b>{hud.score}</b>.</p> : <p>Pick up every passenger dot in the maze. Dodge the police cars. Grab a ⛽ fuel can and the police turn scared, so you can bump them for bonus points.</p>}
+        <b>{phase === "over" ? "Caught by the cops" : "Matatu Pac-Run"}</b>
+        {phase === "over" ? <p>You scored <b>{hud.score}</b>.</p> : <p>Drive the roads and pick up every waiting passenger. Dodge the cops. Grab the 💰 and the cops turn blue, so you can catch them for bonus points.</p>}
         <button className="btn btn-ready" onClick={start}><Play size={16} /> {phase === "over" ? "Play again" : "Start"}</button>
       </div>}
     </div>
@@ -514,10 +544,10 @@ export function PacRunGame({ onStart, onFinish }: GameProps) {
   </div>;
 }
 
-/* ═════════════ 4. Mandazi Crush (match-3 with Kenyan snacks) ═════════════ */
+/* ═════════════ 4. Mandazi Crush (match-3 with animal eggs: Mayai Gonga) ═════════════ */
 const SNACKS = [
-  { e: "🥭", a: "#fbbf24", b: "#b45309" }, { e: "🍌", a: "#fde047", b: "#a16207" }, { e: "🌽", a: "#fdba74", b: "#c2410c" },
-  { e: "🍢", a: "#fda4af", b: "#be123c" }, { e: "🥟", a: "#c4b5fd", b: "#6d28d9" }, { e: "🍉", a: "#86efac", b: "#15803d" },
+  { e: "🐔", a: "#fff7ed", b: "#d6b98c" }, { e: "🦆", a: "#bae6fd", b: "#0284c7" }, { e: "🐊", a: "#bbf7d0", b: "#15803d" },
+  { e: "🦃", a: "#fdba74", b: "#92400e" }, { e: "🐢", a: "#99f6e4", b: "#0f766e" }, { e: "🦖", a: "#e9d5ff", b: "#7e22ce" },
 ];
 const N = 8, MOVES = 25;
 type Tile = { id: number; t: number; drop: number; gone?: boolean } | null;
@@ -602,8 +632,8 @@ export function SnackCrushGame({ onStart, onFinish }: GameProps) {
 
   return <div className="gx-wrap ng-wrap">
     <Hud items={[{ label: "Score", value: score }, { label: "Moves", value: moves }, { label: "Combo", value: combo > 1 ? `x${combo}` : "-" }, { label: "Best", value: best }]} />
-    <div className="sc-board" style={{ width: "min(100%, calc(100dvh - 330px))" }}>
-      {board.map((tile, i) => tile && <button key={tile.id} type="button" aria-label={`snack ${SNACKS[tile.t].e}`}
+    <div className="sc-board" style={{ width: "min(100%, calc(100dvh - 270px))" }}>
+      {board.map((tile, i) => tile && <button key={tile.id} type="button" aria-label={`egg ${SNACKS[tile.t].e}`}
         className={`sc-tile${sel === i ? " sel" : ""}${tile.gone ? " gone" : ""}${tile.drop ? " fall" : ""}${bad.includes(i) ? " bad" : ""}`}
         style={{ ["--a" as string]: SNACKS[tile.t].a, ["--b" as string]: SNACKS[tile.t].b, ["--drop" as string]: tile.drop, gridColumn: (i % N) + 1, gridRow: Math.floor(i / N) + 1 }}
         onPointerDown={event => { drag.current = { i, x: event.clientX, y: event.clientY }; }}
@@ -615,8 +645,8 @@ export function SnackCrushGame({ onStart, onFinish }: GameProps) {
           if (target >= 0 && target < N * N) void swap(i, target);
         }}><span>{SNACKS[tile.t].e}</span></button>)}
       {phase !== "run" && <div className="ng-card">
-        <b>{phase === "over" ? "Out of moves" : "Mandazi Crush"}</b>
-        {phase === "over" ? <p>You scored <b>{score}</b>.</p> : <p>Swap two neighbouring snacks (swipe or tap one then the other) to line up 3 or more. Longer chains score more. You have {MOVES} moves.</p>}
+        <b>{phase === "over" ? "Out of moves" : "Mayai Gonga"}</b>
+        {phase === "over" ? <p>You scored <b>{score}</b>.</p> : <p>Swap two neighbouring eggs (swipe, or tap one then the other) to line up 3 or more of the same animal and crack them. Longer chains score more. You have {MOVES} moves.</p>}
         <button className="btn btn-ready" onClick={start}><Play size={16} /> {phase === "over" ? "Play again" : "Start"}</button>
       </div>}
     </div>
