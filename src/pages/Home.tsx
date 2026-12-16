@@ -23,7 +23,7 @@ export default function HomePage() {
             Nairobi's Urban Companion
           </p>
           <h1 style={{ fontFamily: "var(--font-display)", fontSize: "3.2rem", fontWeight: 900, lineHeight: 1, letterSpacing: "-.03em", marginBottom: 8 }}>
-            Ma<span style={{ display: "inline-flex", marginLeft: 6, verticalAlign: "-4px" }}><Logo3 height={50} /></span>
+            <span style={{ display: "inline-flex" }}><Logo3 height={78} /></span>
           </h1>
           <p style={{ fontSize: ".72rem", color: "var(--muted2)", letterSpacing: ".2em", textTransform: "uppercase" }}>Move · Market · Mirth</p>
         </motion.div>

@@ -129,3 +129,12 @@
 /* every square name must be readable: wrap long names instead of clipping them */
 .ty-cell .nm { overflow-wrap: anywhere; word-break: normal; max-width: 100%; text-wrap: balance; font-size: calc(var(--cw) * .15); }
 .ty-cell.special .nm { font-size: calc(var(--cw) * .15); }
+
+/* side squares: name on top of the price, so nothing is cut off */
+.ty-cell[data-side="left"], .ty-cell[data-side="right"] { display: grid; grid-template-rows: 1fr auto; }
+.ty-cell[data-side="left"] { grid-template-columns: 1fr 24%; grid-template-areas: "nm band" "pr band"; }
+.ty-cell[data-side="right"] { grid-template-columns: 24% 1fr; grid-template-areas: "band nm" "band pr"; }
+.ty-cell[data-side="left"] .band, .ty-cell[data-side="right"] .band { grid-area: band; }
+.ty-cell[data-side="left"] .nm, .ty-cell[data-side="right"] .nm { grid-area: nm; font-size: calc(var(--cw) * .2); min-width: 0; padding: 0 2px; }
+.ty-cell[data-side="left"] .pr, .ty-cell[data-side="right"] .pr { grid-area: pr; font-size: calc(var(--cw) * .2); padding: 0 0 2px; }
+.ty-cell[data-side="left"].special, .ty-cell[data-side="right"].special { grid-template-columns: 1fr; grid-template-areas: "nm" "pr"; }

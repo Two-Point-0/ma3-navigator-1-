@@ -1,19 +1,18 @@
-import { useId } from "react";
-
-/** The Ma3 "3", drawn as three 3s stacked slightly apart: red, amber and green, so it reads as "3 threes".
- *  When `play` is set they wipe in from the left one after another: red, then amber, then green. */
+/** The Ma3 wordmark: a bulky white "Ma" and three staggered 3s (red, amber, green) inside one white outline.
+ *  With `play` the 3s drop in one after another: red, then amber, then green. */
 export default function Logo3({ height = 28, play = false, slow = 1, start = 0 }: { height?: number; play?: boolean; slow?: number; start?: number }) {
-  const id = useId().replace(/:/g, "");
-  const w = (height * 56) / 60;
-  const d = "M8 15 C9 6 18 5 23 5 C31 5 35 11 35 17 C35 24 29 28 21 28 C30 28 36 33 36 40 C36 50 29 55 21 55 C13 55 8 51 7 44";
-  const copies = [{ c: "#dc2626", x: 0 }, { c: "#d97706", x: 6 }, { c: "#16a34a", x: 12 }];
-  return <svg width={w} height={height} viewBox="0 0 56 60" role="img" aria-label="3" style={{ display: "block", overflow: "visible" }}>
-    <defs>
-      {copies.map((k, i) => <clipPath key={i} id={`c${id}${i}`}><rect className={play ? "l3-wipe" : undefined} x="-4" y="-4" width="64" height="70" style={play ? { animationDuration: `${(0.9 * slow).toFixed(2)}s`, animationDelay: `${(start + i * 0.8 * slow).toFixed(2)}s` } : undefined} /></clipPath>)}
-    </defs>
-    {copies.map((k, i) => <g key={i} transform={`translate(${k.x} 0)`} clipPath={`url(#c${id}${i})`}>
-      <path d={d} fill="none" stroke="#080810" strokeWidth={11} strokeLinecap="round" strokeLinejoin="round" opacity={i ? 0.9 : 0} />
-      <path d={d} fill="none" stroke={k.c} strokeWidth={8} strokeLinecap="round" strokeLinejoin="round" />
-    </g>)}
+  const w = (height * 228) / 100;
+  const t = (i: number) => play ? { animationDuration: `${(0.7 * slow).toFixed(2)}s`, animationDelay: `${(start + i * 0.7 * slow).toFixed(2)}s` } : undefined;
+  const cls = play ? "wm-3 wm-3-play" : "wm-3";
+  const base = { fontFamily: "Unbounded, Syne, sans-serif", fontWeight: 900, fontSize: 90, letterSpacing: "-0.115em", paintOrder: "stroke fill", strokeLinejoin: "round", strokeLinecap: "round" } as const;
+  return <svg width={w} height={height} viewBox="62 34 228 100" role="img" aria-label="Ma3" style={{ display: "block", overflow: "visible" }}>
+    <g style={base} textAnchor="middle">
+      <text x="120" y="114" fill="#f8fafc" stroke="#f8fafc" strokeWidth="18">Ma</text>
+      {[212, 226, 240].map(x => <text key={x} x={x} y="114" fill="#f8fafc" stroke="#f8fafc" strokeWidth="18" className={play ? "wm-out" : undefined} style={play ? { animationDuration: `${(0.5 * slow).toFixed(2)}s`, animationDelay: `${start.toFixed(2)}s` } : undefined}>3</text>)}
+      <text x="240" y="114" fill="#16a34a" stroke="#07070d" strokeWidth="8" className={cls} style={t(2)}>3</text>
+      <text x="226" y="114" fill="#d97706" stroke="#07070d" strokeWidth="8" className={cls} style={t(1)}>3</text>
+      <text x="212" y="114" fill="#dc2626" stroke="#07070d" strokeWidth="8" className={cls} style={t(0)}>3</text>
+      <text x="120" y="114" fill="#f8fafc" stroke="#07070d" strokeWidth="8">Ma</text>
+    </g>
   </svg>;
 }

@@ -684,3 +684,11 @@ html, body, #root, .bottom-nav, .bn, .page-tabs, .page-tabs *, .top-bar, header,
 .mx-key small { font-size: .55rem; color: #cbd5e1; }
 .mx-key:disabled { opacity: .85; }
 @media (max-width: 360px) { .mx-key { height: 44px; } }
+
+/* Ma3 wordmark: the three 3s drop in one after another */
+.wm-3-play, .wm-out { animation-fill-mode: both; animation-timing-function: cubic-bezier(.2,.8,.3,1); }
+.wm-3-play { animation-name: wm-drop; transform-box: fill-box; }
+.wm-out { animation-name: wm-fade; }
+@keyframes wm-drop { from { opacity: 0; transform: translateX(-22px) scale(.85); } to { opacity: 1; transform: none; } }
+@keyframes wm-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .wm-3-play, .wm-out { animation-duration: .01s !important; animation-delay: 0s !important; } }
