@@ -417,6 +417,7 @@ export default function TycoonGame({ onStart, onFinish }: { onStart?: () => void
     </div>;
   const centre = <>
     <div className="ty-title"><BusFront size={14} /> NAIROBI TYCOON</div>
+    <div className="ty-citybar"><span>📍 CBD · NAIROBI</span><b>{BOARD[cur.pos].full}</b></div>
     <div className="ty-diceRow">{faces.map((f, i) => <div key={i} className={`ty-die${rolling ? " roll" : ""}`} aria-label={`Die ${f}`}>{FACES[f - 1]}</div>)}</div>
     {G.card ? <div className="ty-card"><b>{G.card.deck}</b>{G.card.text}</div> : <p className="ty-msg" aria-live="polite">{rolling ? "Rolling…" : G.msg}</p>}
   </>;
@@ -518,3 +519,4 @@ export default function TycoonGame({ onStart, onFinish }: { onStart?: () => void
     <p className="ty-rules">Tap any square for its rent table. Rent doubles on an unbuilt full colour set. Stages pay 25–200 by number owned; utilities pay 4× or 10× the dice. If you cannot pay, buildings are sold and estates mortgaged for you, and you go bankrupt if that is not enough.</p>
   </div>;
 }
+
