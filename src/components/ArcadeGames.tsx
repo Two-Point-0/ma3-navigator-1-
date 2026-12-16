@@ -402,7 +402,7 @@ export function PacRunGame({ onStart, onFinish }: GameProps) {
   const [hud, setHud] = useState({ score: 0, lives: 3, level: 1 });
   const [best, setBest] = useState(() => readBest("pacrun"));
   const touch = useRef<{ x: number; y: number } | null>(null);
-  const g = useRef<{ dots: Set<string>; pellets: Set<string>; me: Mover; want: [number, number]; ghosts: (Mover & { color: string; home: [number, number]; scared: number; style: number })[]; score: number; lives: number; level: number; scare: number; t: number; stun: number }>(null as never);
+  const g = useRef<{ dots: Set<string>; dotLife: Map<string, number>; pellets: Set<string>; me: Mover; want: [number, number]; ghosts: (Mover & { color: string; home: [number, number]; scared: number; style: number })[]; score: number; lives: number; level: number; scare: number; t: number; stun: number }>(null as never);
 
   const reset = (full: boolean) => {
     const s = g.current;
@@ -411,10 +411,10 @@ export function PacRunGame({ onStart, onFinish }: GameProps) {
     const starts: [number, number, string][] = [[9, 9, "#ef4444"], [8, 9, "#3b82f6"], [10, 9, "#f59e0b"]];
     s.ghosts = starts.map(([x, y, color], i) => ({ ...mover(x, y), color, home: [x, y] as [number, number], scared: 0, style: i }));
     s.scare = 0;
-    if (full) { s.dots = new Set(); s.pellets = new Set(); MAZE.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === ".") s.dots.add(`${x},${y}`); if (ch === "o") s.pellets.add(`${x},${y}`); })); }
+    if (full) { s.dots = new Set(); s.dotLife = new Map(); s.pellets = new Set(); MAZE.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === ".") { const key = `${x},${y}`; s.dots.add(key); s.dotLife.set(key, 9 + Math.random() * 18); } if (ch === "o") s.pellets.add(`${x},${y}`); })); }
   };
   const start = () => {
-    g.current = { dots: new Set(), pellets: new Set(), me: mover(0, 0), want: [0, 0], ghosts: [], score: 0, lives: 3, level: 1, scare: 0, t: 0, stun: 0 } as never;
+    g.current = { dots: new Set(), dotLife: new Map(), pellets: new Set(), me: mover(0, 0), want: [0, 0], ghosts: [], score: 0, lives: 3, level: 1, scare: 0, t: 0, stun: 0 } as never;
     reset(true); setHud({ score: 0, lives: 3, level: 1 }); setPhase("run"); onStart?.();
   };
   const steer = useCallback((d: [number, number]) => {
@@ -428,6 +428,7 @@ export function PacRunGame({ onStart, onFinish }: GameProps) {
 
   useFrame(phase === "run", dt => {
     const s = g.current; s.t += dt;
+    for (const [passenger, expires] of s.dotLife) if (expires <= s.t) { s.dots.delete(passenger); s.dotLife.delete(passenger); }
     if (s.stun > 0) { s.stun -= dt; return; }
     const speed = 5.2 + s.level * 0.25;
     advance(s.me, speed, dt, m => { if (open(m.tx + s.want[0], m.ty + s.want[1]) && (s.want[0] || s.want[1])) return s.want; if (open(m.tx + m.d[0], m.ty + m.d[1]) && (m.d[0] || m.d[1])) return m.d; return null; });
@@ -458,7 +459,7 @@ export function PacRunGame({ onStart, onFinish }: GameProps) {
             setPhase("over"); setHud({ score: s.score, lives: 0, level: s.level });
             if (s.score > best) { setBest(s.score); writeBest("pacrun", s.score); }
             onFinish?.(Math.min(100, Math.round(s.score / 40)));
-          } else reset(false);
+          } else { reset(false); }
           break;
         }
       }
@@ -496,7 +497,7 @@ export function PacRunGame({ onStart, onFinish }: GameProps) {
       c.lineCap = "butt";
       if (s) {
         s.dots.forEach(k => { const [x, y] = k.split(",").map(Number); const cx = x * MC + MC / 2, cy = y * MC + MC / 2 + 2; c.fillStyle = ["#f43f5e", "#38bdf8", "#a3e635", "#fb923c"][(x + y) % 4]; c.fillRect(cx - 2, cy - .5, 4, 5); c.fillStyle = "#fcd9b6"; c.beginPath(); c.arc(cx, cy - 2.6, 2.1, 0, 7); c.fill(); });
-        s.pellets.forEach(k => { const [x, y] = k.split(",").map(Number); c.font = `${13 + Math.sin(t * 8)}px system-ui`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("💰", x * MC + MC / 2, y * MC + MC / 2 + 2); c.textBaseline = "alphabetic"; });
+        s.pellets.forEach(k => { const [x, y] = k.split(",").map(Number); c.font = `${13 + Math.sin(t * 8)}px system-ui`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("🧍", x * MC + MC / 2, y * MC + MC / 2 + 2); c.textBaseline = "alphabetic"; });
         for (const gh of s.ghosts) {
           const p = posOf(gh), x = p.x * MC + MC / 2, y = p.y * MC + MC / 2 + 2, sc = gh.scared > 0;
           const blink = sc && gh.scared < 2 && Math.floor(t * 6) % 2 === 0;
@@ -523,14 +524,14 @@ export function PacRunGame({ onStart, onFinish }: GameProps) {
   }, []);
 
   return <div className="gx-wrap ng-wrap">
-    <Hud items={[{ label: "Score", value: hud.score }, { label: "Lives", value: "❤️".repeat(Math.max(0, hud.lives)) || "—" }, { label: "Level", value: hud.level }, { label: "Best", value: best }]} />
+    <Hud items={[{ label: "Score", value: hud.score }, { label: "Lives", value: "❤️".repeat(Math.max(0, hud.lives)) || "—" }, { label: "Route", value: (["111 Rongai", "Matatu 2 Githurai", "Ngong Road 4", "Thika Road 44"] as string[])[(hud.level - 1) % 4] }, { label: "Best", value: best }]} />
     <div className="ng-stage" style={{ aspectRatio: `${MW}/${MH}`, width: `min(100%, calc((100dvh - 280px) * ${MW / MH}))` }}
       onPointerDown={event => { touch.current = { x: event.clientX, y: event.clientY }; }}
       onPointerUp={event => { const t = touch.current; touch.current = null; if (!t) return; const dx = event.clientX - t.x, dy = event.clientY - t.y; if (Math.max(Math.abs(dx), Math.abs(dy)) < 16) return; steer(Math.abs(dx) > Math.abs(dy) ? [dx > 0 ? 1 : -1, 0] : [0, dy > 0 ? 1 : -1]); }}>
       <canvas ref={canvas} className="ng-canvas" />
       {phase !== "run" && <div className="ng-card">
         <b>{phase === "over" ? "Caught by the cops" : "Matatu Pac-Run"}</b>
-        {phase === "over" ? <p>You scored <b>{hud.score}</b>.</p> : <p>Drive the roads and pick up every waiting passenger. Dodge the cops. Grab the 💰 and the cops turn blue, so you can catch them for bonus points.</p>}
+        {phase === "over" ? <p>You were caught and taken to the CBD police station. One of your 3 lives is gone. Score: <b>{hud.score}</b>.</p> : <p>Follow the Nairobi route loop to CBD. Pick up passengers before they leave, dodge police and traffic. The central square is the CBD police station.</p>}
         <button className="btn btn-ready" onClick={start}><Play size={16} /> {phase === "over" ? "Play again" : "Start"}</button>
       </div>}
     </div>
@@ -546,8 +547,8 @@ export function PacRunGame({ onStart, onFinish }: GameProps) {
 
 /* ═════════════ 4. Mandazi Crush (match-3 with animal eggs: Mayai Gonga) ═════════════ */
 const SNACKS = [
-  { e: "🐔", a: "#fff7ed", b: "#d6b98c" }, { e: "🦆", a: "#bae6fd", b: "#0284c7" }, { e: "🐊", a: "#bbf7d0", b: "#15803d" },
-  { e: "🦃", a: "#fdba74", b: "#92400e" }, { e: "🐢", a: "#99f6e4", b: "#0f766e" }, { e: "🦖", a: "#e9d5ff", b: "#7e22ce" },
+  { e: "🐣", egg: "🥚", a: "#fff4d6", b: "#b8894b" }, { e: "🦆", egg: "🥚", a: "#c8e8f2", b: "#668b9a" }, { e: "🐊", egg: "🥚", a: "#d6e5bd", b: "#758858" },
+  { e: "🦃", egg: "🥚", a: "#d9bc91", b: "#805333" }, { e: "🐢", egg: "🥚", a: "#d8d5b0", b: "#7c8662" }, { e: "🦎", egg: "🥚", a: "#ded0e9", b: "#8d70a1" },
 ];
 const N = 8, MOVES = 25;
 type Tile = { id: number; t: number; drop: number; gone?: boolean } | null;
@@ -581,6 +582,7 @@ export function SnackCrushGame({ onStart, onFinish }: GameProps) {
   const [sel, setSel] = useState<number | null>(null);
   const [score, setScore] = useState(0); const [moves, setMoves] = useState(MOVES); const [combo, setCombo] = useState(0);
   const [phase, setPhase] = useState<"ready" | "run" | "over">("ready");
+  const [level, setLevel] = useState(1);
   const [best, setBest] = useState(() => readBest("snackcrush"));
   const [bad, setBad] = useState<number[]>([]);
   const busy = useRef(false); const drag = useRef<{ i: number; x: number; y: number } | null>(null);
@@ -621,17 +623,18 @@ export function SnackCrushGame({ onStart, onFinish }: GameProps) {
     const left = moves - 1; setMoves(left);
     await resolve(b.map(t => t && { ...t, drop: 0 }));
     if (left <= 0) {
-      setPhase("over"); const final = scoreRef.current;
+      const cleared = scoreRef.current >= level * 300;
+      setPhase(cleared ? "ready" : "over"); const final = scoreRef.current;
       if (final > best) { setBest(final); writeBest("snackcrush", final); }
       onFinish?.(Math.min(100, Math.round(final / 25)));
     }
     busy.current = false;
   };
   const tap = (i: number) => { if (busy.current || phase !== "run") return; if (sel === null) setSel(i); else if (sel === i) setSel(null); else if (Math.abs(sel - i) === 1 || Math.abs(sel - i) === N) void swap(sel, i); else setSel(i); };
-  const start = () => { tileId = 1; scoreRef.current = 0; setBoard(freshBoard()); setScore(0); setMoves(MOVES); setSel(null); setCombo(0); busy.current = false; setPhase("run"); onStart?.(); };
+  const start = (next = false) => { tileId = 1; if (next) setLevel(v => v + 1); else { setLevel(1); scoreRef.current = 0; setScore(0); } setBoard(freshBoard()); setMoves(MOVES); setSel(null); setCombo(0); busy.current = false; setPhase("run"); onStart?.(); };
 
   return <div className="gx-wrap ng-wrap">
-    <Hud items={[{ label: "Score", value: score }, { label: "Moves", value: moves }, { label: "Combo", value: combo > 1 ? `x${combo}` : "-" }, { label: "Best", value: best }]} />
+    <Hud items={[{ label: "Level", value: level }, { label: "Score", value: score }, { label: "Moves", value: moves }, { label: "Goal", value: level * 300 }]} />
     <div className="sc-board" style={{ width: "min(100%, calc(100dvh - 270px))" }}>
       {board.map((tile, i) => tile && <button key={tile.id} type="button" aria-label={`egg ${SNACKS[tile.t].e}`}
         className={`sc-tile${sel === i ? " sel" : ""}${tile.gone ? " gone" : ""}${tile.drop ? " fall" : ""}${bad.includes(i) ? " bad" : ""}`}
@@ -643,12 +646,13 @@ export function SnackCrushGame({ onStart, onFinish }: GameProps) {
           if (Math.max(Math.abs(dx), Math.abs(dy)) < 14) { tap(i); return; }
           const target = Math.abs(dx) > Math.abs(dy) ? i + (dx > 0 ? 1 : -1) : i + (dy > 0 ? N : -N);
           if (target >= 0 && target < N * N) void swap(i, target);
-        }}><span>{SNACKS[tile.t].e}</span></button>)}
+        }}><span>{tile.gone ? SNACKS[tile.t].e : SNACKS[tile.t].egg}</span></button>)}
       {phase !== "run" && <div className="ng-card">
-        <b>{phase === "over" ? "Out of moves" : "Mayai Gonga"}</b>
-        {phase === "over" ? <p>You scored <b>{score}</b>.</p> : <p>Swap two neighbouring eggs (swipe, or tap one then the other) to line up 3 or more of the same animal and crack them. Longer chains score more. You have {MOVES} moves.</p>}
-        <button className="btn btn-ready" onClick={start}><Play size={16} /> {phase === "over" ? "Play again" : "Start"}</button>
+        <b>{phase === "over" ? "Out of moves" : score ? `Level ${level} cleared!` : "Mayai Gonga"}</b>
+        {phase === "over" ? <p>You scored <b>{score}</b>. Reach {level * 300} points to unlock the next level.</p> : <p>Match 3 textured eggs to crack them open and hatch the animal inside. Each level has its own score goal and 25 moves.</p>}
+        <button className="btn btn-ready" onClick={() => start(!!score && phase === "ready")}><Play size={16} /> {phase === "over" ? "Retry level" : score ? "Next level" : "Start"}</button>
       </div>}
     </div>
   </div>;
 }
+

@@ -280,7 +280,7 @@ export default function NdaiPage() {
       <MapLibreView ref={mapRef} center={NAIROBI} zoom={13} height="100%" borderRadius={0}
         onLoad={m => { mapInst.current = m; setMapReady(m); }} />
 
-      {(tab === "ride" || tab === "delivery") && <DemoRidersLayer map={mapReady} />}
+      {tab === "ride" && sheetOpen && <DemoRidersLayer map={mapReady} />}
       <div style={{ position: "absolute", top: 10, left: 10, right: 10, zIndex: 50 }}>
         <PageTabs title="Ride" TitleIcon={Car} label="Ride sections" active={sheetOpen ? tab : ""} tabs={NDAI_TABS} onChange={value => { if (value !== tab) { setDemoPath(null); } setTab(value as Tab); sheet.setSnap("full"); setSheetOpen(true); }} />
       </div>
@@ -462,3 +462,4 @@ export default function NdaiPage() {
     </div>
   );
 }
+

@@ -295,7 +295,7 @@ export default function ListCompare({ userLocation, requestLocation, locating, o
     </>}
     {!!notFound.length && <p style={{ color: "var(--ready)", fontSize: ".6rem", marginTop: 9, lineHeight: 1.45 }}>Not found in the catalogue, so left out: {notFound.join(", ")}.</p>}
     <p style={{ color: "var(--muted2)", fontSize: ".55rem", lineHeight: 1.45, marginTop: 10 }}>Prices are recent observations, not live shelf prices.</p>
-    {table && <CompareTable options={chain === "all" ? chains : [...pool].sort((a, b) => Number(b.complete) - Number(a.complete) || a.totalKes - b.totalKes).slice(0, 5)} stars={new Set(ranked.map(option => option.key))} rows={rows} excluded={excluded} toggle={index => setExcluded(current => { const next = new Set(current); if (next.has(index)) next.delete(index); else next.add(index); return next; })} onClose={() => setTable(false)} />}
+    {table && <CompareTable options={chain === "all" ? chains : [...pool].sort((a, b) => Number(b.complete) - Number(a.complete) || a.totalKes - b.totalKes).slice(0, 5)} stars={new Set(ranked.map(option => option.key))} rows={rows} excluded={excluded} toggle={index => setExcluded(current => { const next = new Set(current); if (next.has(index)) next.delete(index); else next.add(index); return next; })} onSelectStore={store => { setChain(store); setTable(false); }} onClose={() => setTable(false)} />}
   </div>;
 }
 
@@ -307,7 +307,7 @@ function haversine(a: Coordinates, b: Coordinates) {
 }
 
 /** Stores across the top, products down the side. Per row: cheapest green, dearest red, all equal amber. Remove a product to see how the totals change. */
-function CompareTable({ options, stars, rows, excluded, toggle, onClose }: { options: Option[]; stars: Set<string>; rows: Row[]; excluded: Set<number>; toggle: (index: number) => void; onClose: () => void }) {
+function CompareTable({ options, stars, rows, excluded, toggle, onSelectStore, onClose }: { options: Option[]; stars: Set<string>; rows: Row[]; excluded: Set<number>; toggle: (index: number) => void; onSelectStore: (store: string) => void; onClose: () => void }) {
   const GREEN = "rgba(22,163,74,.34)", RED = "rgba(220,38,38,.36)", AMBER = "rgba(245,158,11,.30)";
   const shade = (value: number | null, all: (number | null)[]) => {
     const present = all.filter((v): v is number => v !== null);
@@ -323,7 +323,7 @@ function CompareTable({ options, stars, rows, excluded, toggle, onClose }: { opt
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}><b style={{ fontSize: ".8rem" }}>Item by item</b><button className="icon-btn" aria-label="Close" onClick={onClose}><X size={15} /></button></div>
       <p style={{ fontSize: ".58rem", color: "var(--muted2)", lineHeight: 1.5, margin: "0 0 8px" }}><span style={{ background: GREEN, padding: "1px 6px", borderRadius: 5 }}>cheapest</span> <span style={{ background: RED, padding: "1px 6px", borderRadius: 5 }}>dearest</span> <span style={{ background: AMBER, padding: "1px 6px", borderRadius: 5 }}>same price</span> &nbsp;Tap × to leave a product out and see the new totals.</p>
       <div style={{ overflow: "auto", minHeight: 0, flex: 1, overscrollBehavior: "contain" }}><table style={{ width: "100%", borderCollapse: "collapse", fontSize: ".62rem" }}>
-        <thead><tr><th style={{ textAlign: "left", padding: "6px 6px", position: "sticky", left: 0, top: 0, zIndex: 3, background: "#0a0e1c" }}>Product</th>{options.map(option => <th key={option.key} style={{ padding: "6px 6px", textAlign: "right", verticalAlign: "bottom", position: "sticky", top: 0, zIndex: 2, background: "#0a0e1c" }}><b style={{ color: storeColor(option.store) }}>{stars.has(option.key) ? "★ " : ""}{option.store}</b><small style={{ display: "block", color: "var(--muted2)", fontWeight: 500 }}>{option.branchName}</small></th>)}</tr></thead>
+        <thead><tr><th style={{ textAlign: "left", padding: "6px 6px", position: "sticky", left: 0, top: 0, zIndex: 3, background: "#0a0e1c" }}>Product</th>{options.map(option => <th key={option.key} style={{ padding: "6px 6px", textAlign: "right", verticalAlign: "bottom", position: "sticky", top: 0, zIndex: 2, background: "#0a0e1c" }}><button type="button" onClick={() => onSelectStore(option.store)} aria-label={`Show only ${option.store}`} style={{ color: "#fff", background: storeColor(option.store), border: 0, borderRadius: 8, padding: "5px 8px", font: "inherit", fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" }}>{stars.has(option.key) ? "★ " : ""}{option.store}</button><small style={{ display: "block", color: "var(--muted2)", fontWeight: 500 }}>{option.branchName}</small></th>)}</tr></thead>
         <tbody>{rows.map((row, index) => {
           const product = row.candidates[row.picked]; const skip = excluded.has(index);
           const values = options.map(option => { const line = option.lines[index]; return line && line.each !== null ? line.each * row.qty : null; });
@@ -336,3 +336,4 @@ function CompareTable({ options, stars, rows, excluded, toggle, onClose }: { opt
     </div>
   </div>, document.body);
 }
+

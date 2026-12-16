@@ -246,8 +246,8 @@ export default function LudoGame({ onFinish, onStart, joinCode }: Props) {
         </g>;
       }))}
     </svg>
-    <div style={{ width: "100%", maxWidth: 520, display: "grid", gridTemplateColumns: "auto repeat(2, 1fr)", gap: 8, alignItems: "stretch" }}>
-      <DicePopup inline open={diceOpen} auto={cpuDrives} label={turnSeat?.name} color={SEAT_COLOUR[state.turn]} onRolled={values => act({ type: "rolled", value: values[0] })} />
+    <div style={{ width: "100%", maxWidth: 520, display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, alignItems: "stretch" }}>
+      <div style={{ gridColumn: "1 / -1", display: "flex", justifyContent: "center" }}><DicePopup inline open={diceOpen} auto={cpuDrives} label={turnSeat?.name} color={SEAT_COLOUR[state.turn]} onRolled={values => act({ type: "rolled", value: values[0] })} /></div>
       {state.seats.map(item => { const on = state.turn === item.seat && state.phase !== "over"; return <div key={item.seat} style={{ padding: "6px 6px", borderRadius: 10, background: on ? `${SEAT_COLOUR[item.seat]}33` : "rgba(255,255,255,.05)", border: `1.5px solid ${on ? SEAT_COLOUR[item.seat] : "rgba(255,255,255,.12)"}`, boxShadow: on ? `0 0 10px ${SEAT_COLOUR[item.seat]}88` : "none" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 5 }}><span style={{ width: 9, height: 9, borderRadius: "50%", background: SEAT_COLOUR[item.seat], flexShrink: 0 }} /><b style={{ fontSize: ".58rem", color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.name}</b></div>
         <small style={{ fontSize: ".54rem", color: "var(--muted2)" }}>{home(item.seat)}/4 home{on ? " · playing" : ""}</small>
@@ -262,3 +262,4 @@ export default function LudoGame({ onFinish, onStart, joinCode }: Props) {
     {state.phase !== "over" && <button className="btn btn-ghost" style={{ ...btn, fontSize: ".6rem" }} onClick={leave}>{online ? "Leave game" : "Quit game"}</button>}
   </div>;
 }
+
