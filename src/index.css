@@ -685,6 +685,72 @@ html, body, #root, .bottom-nav, .bn, .page-tabs, .page-tabs *, .top-bar, header,
 .mx-key:disabled { opacity: .85; }
 @media (max-width: 360px) { .mx-key { height: 44px; } }
 
+/* Matatu wallet refresh: framed edge-to-edge dashboard, instrument glass and a tactile grille keypad. */
+.mx-screen {
+  padding: calc(48px + env(safe-area-inset-top)) 4px calc(12px + env(safe-area-inset-bottom));
+  background: radial-gradient(ellipse at 50% 38%, #092016 0, #04090a 52%, #020304 100%);
+}
+.mx-cab {
+  width: min(94vw, 390px);
+  padding: 22px 9px 11px;
+  border: 2px solid #14e87a;
+  border-radius: 38px 38px 28px 28px;
+  background: linear-gradient(180deg, #07130d 0%, #030608 48%, #080b0d 100%);
+  box-shadow: 0 0 0 3px #16a34a24, 0 0 32px #16e07833, inset 0 0 28px #16a34a12;
+}
+.mx-cab::before { inset: 5px; border: 1px solid #f59e0b99; border-radius: 33px 33px 24px 24px; }
+.mx-top { grid-template-columns: 44px minmax(0,1fr) 44px; gap: 6px; }
+.mx-windscreen.mw-windscreen {
+  min-width: 0;
+  min-height: 204px;
+  padding: 9px 8px 8px;
+  border: 2px solid #18e879;
+  border-radius: 15px 15px 6px 6px;
+  background: linear-gradient(145deg, #07130f, #020508 68%);
+  box-shadow: inset 0 0 18px #17dd7224, 0 0 12px #17dd7230;
+}
+.mx-windscreen .mw-wscontent { min-height: 180px; }
+.mx-ws-trim { display:flex; justify-content:space-between; align-items:center; gap:12px; height:8px; margin:0 1px 7px; }
+.mx-ws-trim i { display:block; height:2px; flex:1; border-radius:99px; background:#ef4444; box-shadow:0 0 7px #ef4444aa; }
+.mx-ws-trim i:nth-child(2) { background:#22c55e; box-shadow:0 0 8px #22c55e; }
+.mx-ws-trim i:nth-child(3) { background:#f59e0b; box-shadow:0 0 7px #f59e0baa; }
+.mx-mirror { border-radius:22px; border-color:#12d983; color:#6ee7b7; box-shadow:0 0 12px #10b98144,inset 0 0 12px #10b98118; }
+.mx-mirror-r { border-color:#f59e0b; color:#fcd34d; box-shadow:0 0 12px #f59e0b44,inset 0 0 12px #f59e0b18; }
+.mx-mirror small { font-size:.5rem; }
+.mx-lights { grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px 2px; margin:10px 0 9px; }
+.mx-lights .mx-light:nth-child(n+6) { transform:translateX(0); }
+.mx-light { gap:3px; }
+.mx-lens { width:36px; height:36px; border:2px solid var(--c); box-shadow:0 0 0 2px #08100d,0 0 12px color-mix(in srgb,var(--c) 65%,transparent),inset 0 -5px 8px #0009; }
+.mx-light small { font-size:.48rem; }
+.mx-grille {
+  width:88%;
+  margin:0 auto;
+  padding:25px 14px 11px;
+  clip-path:polygon(6% 0,94% 0,100% 100%,0 100%);
+  background:linear-gradient(90deg,#14e87a,#38bdf8 34%,#ef4444 67%,#f59e0b);
+  box-shadow:0 0 14px #18e87933;
+}
+.mx-grille::before {
+  inset:2px;
+  background-color:#05090b;
+  background-image:linear-gradient(45deg,#22c55e22 1px,transparent 1px),linear-gradient(-45deg,#38bdf822 1px,transparent 1px);
+  background-size:13px 13px;
+}
+.mx-keys { gap:6px; }
+.mx-key { height:46px; border-radius:7px; border-width:1.5px; background:linear-gradient(155deg,#24313a,#080d12 75%); }
+.mx-key.k0 { --kc:#38bdf8; } .mx-key.k1 { --kc:#ef4444; } .mx-key.k2 { --kc:#f59e0b; }
+.mx-key em { font-size:1.16rem; }
+.mx-badge3 { width:25px; height:25px; top:1px; font-size:.8rem; }
+.mx-plate { width:84%; margin:10px auto 8px; border-color:#f59e0b; box-shadow:0 0 12px #f59e0b2c; }
+.mx-bumper { width:86%; margin:0 auto; }
+@media (max-width:360px) {
+  .mx-screen { padding-top:calc(46px + env(safe-area-inset-top)); }
+  .mx-cab { width:96vw; padding-left:6px; padding-right:6px; }
+  .mx-top { grid-template-columns:38px minmax(0,1fr) 38px; gap:4px; }
+  .mx-vt { font-size:.52rem; }
+  .mx-grille { width:92%; padding-left:10px; padding-right:10px; }
+}
+
 /* Ma3 wordmark: the three 3s drop in one after another */
 .wm-3-play, .wm-out { animation-fill-mode: both; animation-timing-function: cubic-bezier(.2,.8,.3,1); }
 .wm-3-play { animation-name: wm-drop; transform-box: fill-box; }
@@ -692,3 +758,4 @@ html, body, #root, .bottom-nav, .bn, .page-tabs, .page-tabs *, .top-bar, header,
 @keyframes wm-drop { from { opacity: 0; transform: translateX(-22px) scale(.85); } to { opacity: 1; transform: none; } }
 @keyframes wm-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .wm-3-play, .wm-out { animation-duration: .01s !important; animation-delay: 0s !important; } }
+

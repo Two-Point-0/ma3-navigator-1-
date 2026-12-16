@@ -239,6 +239,7 @@ export default function WalletPage() {
             <small>{lastTx ? `${lastTx.amount >= 0 ? "+" : "−"}${Math.abs(lastTx.amount)}` : "none"}</small>
           </button>
           <div className="mx-windscreen mw-windscreen">
+            <div className="mx-ws-trim" aria-hidden="true"><i /><i /><i /></div>
             <div className={`mw-wscontent ${phase === "out" ? "wipe-out" : phase === "in" ? "wipe-in" : ""}`}>
             {shown !== "home" && (
               <div className="mw-ws-top">
@@ -386,3 +387,4 @@ export default function WalletPage() {
     </div>
   );
 }
+

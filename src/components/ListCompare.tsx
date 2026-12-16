@@ -250,14 +250,13 @@ export default function ListCompare({ userLocation, requestLocation, locating, o
         <button className={`btn ${ignoreDistance ? "btn-ready" : "btn-ghost"}`} style={{ padding: "6px 10px", fontSize: ".6rem" }} onClick={() => setIgnoreDistance(true)}>Cheapest overall</button>
         <button className={`btn ${!ignoreDistance ? "btn-ready" : "btn-ghost"}`} style={{ padding: "6px 10px", fontSize: ".6rem" }} onClick={() => { setIgnoreDistance(false); if (!userLocation) requestLocation(); }} disabled={locating}><LocateFixed size={11} /> {locating ? "Finding you…" : "Nearest to me"}</button>
       </div>
-      {chains.length > 1 && <div style={{ display: "grid", gap: 5, margin: "8px 0 6px" }}>
-        <small style={{ color: "var(--muted2)", fontSize: ".56rem" }}>Choose supermarkets</small>
-        <button type="button" onClick={() => setChain("all")} aria-pressed={chain === "all"} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "9px 11px", borderRadius: 11, cursor: "pointer", color: "var(--white)", background: chain === "all" ? "rgba(255,255,255,.14)" : "var(--glass)", border: `1.5px solid ${chain === "all" ? "var(--white)" : "var(--border2)"}` }}>
-          <b style={{ fontSize: ".72rem" }}>All {chains.length} supermarkets</b><small style={{ color: "var(--muted2)", fontSize: ".58rem" }}>compares every chain, shows the best 3</small></button>
-        {chains.map(option => { const color = storeColor(option.store), on = chain === option.store; return <button key={option.store} type="button" onClick={() => setChain(option.store)} aria-pressed={on}
-          style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "9px 11px", borderRadius: 11, cursor: "pointer", background: on ? `${color}2e` : "var(--glass)", border: `1.5px solid ${on ? color : "var(--border2)"}` }}>
-          <b style={{ fontSize: ".74rem", color }}>{option.store}</b>
-          <small style={{ color: "var(--muted2)", fontSize: ".58rem" }}>{option.complete ? `from KES ${Math.round(option.totalKes).toLocaleString()}` : "some items missing"}</small></button>; })}
+      {chains.length > 1 && <div style={{ display: "grid", gap: 6, margin: "8px 0 6px" }}>
+        <small style={{ color: "var(--muted2)", fontSize: ".56rem" }}>Show supermarket · starts with all</small>
+        <div role="group" aria-label="Filter by supermarket" style={{ display: "flex", gap: 6, overflowX: "auto", padding: "2px 1px 6px", WebkitOverflowScrolling: "touch" }}>
+          <button type="button" onClick={() => setChain("all")} aria-pressed={chain === "all"} style={{ flex: "0 0 auto", padding: "8px 12px", borderRadius: 10, cursor: "pointer", color: "var(--white)", background: chain === "all" ? "#454b55" : "var(--glass)", border: `1.5px solid ${chain === "all" ? "#fff" : "var(--border2)"}`, fontWeight: 800, fontSize: ".66rem" }}>All {chains.length}</button>
+          {chains.map(option => { const color = storeColor(option.store), on = chain === option.store; return <button key={option.store} type="button" onClick={() => setChain(option.store)} aria-pressed={on}
+            style={{ flex: "0 0 auto", padding: "8px 12px", borderRadius: 10, cursor: "pointer", color: on ? "#fff" : color, background: on ? color : "var(--glass)", border: `1.5px solid ${color}`, boxShadow: on ? `0 0 12px ${color}66` : "none", fontWeight: 900, fontSize: ".66rem", whiteSpace: "nowrap" }}>{option.store}</button>; })}
+        </div>
       </div>}
       <p className="sec-label">{complete.length ? `${chain === "all" ? "3 best stores" : `Best ${chain} branches`} for your whole list${!ignoreDistance && userLocation ? " (nearest)" : ""}` : "No single store has everything"}</p>
       {!complete.length && <p style={{ color: "var(--muted2)", fontSize: ".61rem", lineHeight: 1.45 }}>No branch prices every item. These are the closest. Try swapping an item.</p>}

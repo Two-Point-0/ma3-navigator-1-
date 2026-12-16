@@ -31,13 +31,14 @@ export default function PoolGame({ onStart, onFinish }: { onStart?: () => void; 
   const groups = useRef<(Group | null)[]>([null, null]);
   const aimAng = useRef<number>(-Math.PI / 2); // direction the cue points; set by touching the table
   const pull = useRef(0); // 0..1 how far the cue is drawn back; set by dragging the power pad
-  const powerRef = useRef<HTMLDivElement>(null);
+  const cueDrag = useRef<{ x: number; y: number; angle: number; peak: number } | null>(null);
   const shot = useRef<{ first: number | null; potted: number[]; player: number } | null>(null);
   const over = useRef(false);
   const cpuPending = useRef(false);
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const [status, setStatus] = useState("");
+  const [powerView, setPowerView] = useState(0);
   const [, bump] = useState(0);
   const refresh = () => bump(v => v + 1);
 
@@ -49,7 +50,7 @@ export default function PoolGame({ onStart, onFinish }: { onStart?: () => void; 
   const start = (m: "cpu" | "pass") => {
     balls.current = rack(); turn.current = 0; groups.current = [null, null]; over.current = false; moving.current = false; shot.current = null; aimAng.current = -Math.PI / 2; pull.current = 0;
     setMode(m); modeRef.current = m; onStart?.();
-    say(m === "cpu" ? "Your break. Touch the table to aim, then pull the power pad back and let go." : "Player 1 breaks. Touch the table to aim, then pull the power pad back.");
+    say(m === "cpu" ? "Your break. Aim with the cue stick, pull it back, then push forward to shoot." : "Player 1: aim the stick, pull back to set power, then push forward to strike.");
   };
 
   const finish = (winner: number, why: string) => {
@@ -205,7 +206,6 @@ export default function PoolGame({ onStart, onFinish }: { onStart?: () => void; 
         const sh = ctx.createRadialGradient(b.x - R * .35, b.y - R * .4, 1, b.x, b.y, R); sh.addColorStop(0, "rgba(255,255,255,.85)"); sh.addColorStop(.3, "rgba(255,255,255,.08)"); sh.addColorStop(.75, "rgba(0,0,0,.18)"); sh.addColorStop(1, "rgba(0,0,0,.55)");
         ctx.fillStyle = sh; ctx.beginPath(); ctx.arc(b.x, b.y, R, 0, 7); ctx.fill();
       }
-      if (powerRef.current) { const l = pull.current; (powerRef.current.firstChild as HTMLElement).style.width = `${Math.round(l * 100)}%`; }
     };
     const computerShot = () => {
       if (over.current) return;
@@ -249,21 +249,42 @@ export default function PoolGame({ onStart, onFinish }: { onStart?: () => void; 
   };
   const canAim = () => !moving.current && !over.current && (modeRef.current === "pass" || turn.current === 0);
   const aimAt = (e: React.PointerEvent) => { const t = point(e), c = balls.current[0]; if (Math.hypot(t.x - c.x, t.y - c.y) > 6) aimAng.current = Math.atan2(t.y - c.y, t.x - c.x); };
-  const down = (e: React.PointerEvent) => { if (!canAim()) return; (e.target as Element).setPointerCapture?.(e.pointerId); aimAt(e); };
-  const move = (e: React.PointerEvent) => { if ((e.buttons || e.pointerType === "touch") && canAim()) aimAt(e); };
-  // The power pad: pull down like drawing back a cue, let go to shoot.
-  const padStart = useRef<number | null>(null);
-  const padDown = (e: React.PointerEvent) => { if (!canAim()) return; (e.target as Element).setPointerCapture?.(e.pointerId); padStart.current = e.clientY; pull.current = 0; };
-  const padMove = (e: React.PointerEvent) => { if (padStart.current === null) return; pull.current = Math.max(0, Math.min(1, (e.clientY - padStart.current) / 110)); };
-  const padUp = () => {
-    if (padStart.current === null) return;
-    padStart.current = null; const p = pull.current; pull.current = 0;
-    if (p > 0.06 && canAim()) fire(aimAng.current, Math.max(3, p * MAX_POWER));
+  const down = (e: React.PointerEvent) => {
+    if (!canAim()) return;
+    (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+    const t = point(e), cue = balls.current[0], a = aimAng.current;
+    const stickX = cue.x - Math.cos(a) * (R + 5 + (12 + pull.current * 70) * .7 + 42);
+    const stickY = cue.y - Math.sin(a) * (R + 5 + (12 + pull.current * 70) * .7 + 42);
+    if (Math.hypot(t.x - stickX, t.y - stickY) < 24) { cueDrag.current = { x: t.x, y: t.y, angle: a, peak: 0 }; pull.current = 0; return; }
+    aimAt(e);
+  };
+  const move = (e: React.PointerEvent) => {
+    if (!canAim()) return;
+    const drag = cueDrag.current;
+    if (drag) {
+      const t = point(e), projected = (t.x - drag.x) * Math.cos(drag.angle) + (t.y - drag.y) * Math.sin(drag.angle);
+      const back = -projected;
+      drag.peak = Math.max(drag.peak, back);
+      pull.current = Math.max(0, Math.min(1, drag.peak / 44)); setPowerView(pull.current);
+      // Pull the cue back, then push it forward through the cue ball to take the shot.
+      if (drag.peak >= 7 && drag.peak - back >= Math.max(4, drag.peak * .4)) {
+        const power = Math.min(MAX_POWER, 4 + drag.peak * .45);
+        cueDrag.current = null; pull.current = 0; setPowerView(0); fire(drag.angle, power);
+      }
+      return;
+    }
+    if (e.buttons || e.pointerType === "touch") aimAt(e);
+  };
+  const up = () => {
+    const drag = cueDrag.current; cueDrag.current = null;
+    if (!drag) return;
+    const p = drag.peak; pull.current = 0; setPowerView(0);
+    if (p >= 7 && canAim()) fire(drag.angle, Math.min(MAX_POWER, 4 + p * .45));
   };
 
   if (mode === "menu") return <div style={{ display: "grid", gap: 12, maxWidth: 520, width: "100%", margin: "0 auto" }}>
     <div style={{ textAlign: "center" }}><div style={{ fontSize: "2.4rem" }}>🎱</div><h3 style={{ margin: "4px 0", fontFamily: "var(--font-display)" }}>Pool · 8-ball</h3>
-      <p style={{ margin: 0, fontSize: ".66rem", color: "var(--muted2)" }}>Pot all your balls (spots or stripes), then the black 8. Touch the table to aim the cue (slide your finger to turn it). Then drag the power pad down to draw the cue back and let go to shoot. Potting the white ball or hitting the wrong ball first is a foul.</p></div>
+      <p style={{ margin: 0, fontSize: ".66rem", color: "var(--muted2)" }}>Pot your spots or stripes, then the black 8. Touch the felt to aim. Drag the cue stick back from the white ball, then slide it forward to strike; a longer pull makes a stronger shot. Potting the white ball or hitting the wrong ball first is a foul.</p></div>
     <button className="btn btn-go" style={{ padding: 12 }} onClick={() => start("cpu")}>Play the computer</button>
     <button className="btn btn-ready" style={{ padding: 12 }} onClick={() => start("pass")}>Two players, one phone</button>
   </div>;
@@ -278,12 +299,12 @@ export default function PoolGame({ onStart, onFinish }: { onStart?: () => void; 
     <p aria-live="polite" style={{ margin: 0, fontSize: ".64rem", color: "#cffafe", textAlign: "center", minHeight: 30 }}>{status}</p>
     <div style={{ perspective: PERSPECTIVE, width: "min(100%, calc((100dvh - 300px) * 0.536))", padding: "6px 0 26px" }}>
       <div ref={frameRef} style={{ width: "100%", aspectRatio: `${W}/${H}`, transform: `rotateX(${(TILT * 180 / Math.PI).toFixed(1)}deg)`, transformOrigin: "50% 50%", filter: "drop-shadow(0 26px 22px rgba(0,0,0,.65))" }}>
-        <canvas ref={canvasRef} onPointerDown={down} onPointerMove={move} 
-          style={{ width: "100%", height: "100%", display: "block", touchAction: "none", borderRadius: 18 }} />
+        <canvas ref={canvasRef} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+          style={{ width: "100%", height: "100%", display: "block", touchAction: "none", borderRadius: 18, cursor: "crosshair" }} />
       </div>
     </div>
-    <div className="pl-power" ref={powerRef} aria-label="Shot power"><i /></div>
-    <div onPointerDown={padDown} onPointerMove={padMove} onPointerUp={padUp} onPointerCancel={padUp} style={{ width: "min(100%, 340px)", height: 64, borderRadius: 14, border: "1.5px dashed var(--ready)", background: "rgba(217,119,6,.10)", display: "grid", placeItems: "center", touchAction: "none", userSelect: "none", color: "var(--ready)", fontSize: ".7rem", fontWeight: 800 }}>⬇ Drag down to pull the cue back, release to shoot</div>
+    <div className="pl-power" aria-label={`Shot power ${Math.round(powerView * 100)} percent`}><i style={{ width: `${powerView * 100}%` }} /></div>
+    <small style={{ color: "var(--ready)", textAlign: "center", fontSize: ".62rem" }}>Touch the cue stick to aim · drag it back, then push it forward to shoot</small>
     <div style={{ display: "flex", gap: 8 }}>
       <button className="btn btn-ghost" style={{ padding: "7px 14px" }} onClick={() => start(mode as "cpu" | "pass")}>New game</button>
       <button className="btn btn-ghost" style={{ padding: "7px 14px" }} onClick={() => setMode("menu")}>Change mode</button>
@@ -296,3 +317,4 @@ function distToSegment(px: number, py: number, ax: number, ay: number, bx: numbe
   const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2));
   return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
 }
+

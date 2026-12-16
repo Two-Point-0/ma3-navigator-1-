@@ -399,6 +399,7 @@ const open = (x: number, y: number) => !wall(((x % MW) + MW) % MW, y);
 export function PacRunGame({ onStart, onFinish }: GameProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [phase, setPhase] = useState<"ready" | "run" | "over">("ready");
+  const [jailFlash, setJailFlash] = useState(false);
   const [hud, setHud] = useState({ score: 0, lives: 3, level: 1 });
   const [best, setBest] = useState(() => readBest("pacrun"));
   const touch = useRef<{ x: number; y: number } | null>(null);
@@ -407,8 +408,11 @@ export function PacRunGame({ onStart, onFinish }: GameProps) {
   const reset = (full: boolean) => {
     const s = g.current;
     let px = 9, py = 15; MAZE.forEach((row, y) => { const x = row.indexOf("P"); if (x >= 0) { px = x; py = y; } });
-    s.me = mover(px, py); s.want = [0, 0]; s.stun = 0.8;
-    const starts: [number, number, string][] = [[9, 9, "#ef4444"], [8, 9, "#3b82f6"], [10, 9, "#f59e0b"]];
+    if (!full) { px = 9; py = 9; }
+    s.me = mover(px, py); s.want = [0, 0]; s.stun = full ? 0.8 : 1.8;
+    const starts: [number, number, string][] = full
+      ? [[9, 9, "#ef4444"], [8, 9, "#3b82f6"], [10, 9, "#f59e0b"]]
+      : [[8, 9, "#ef4444"], [10, 9, "#3b82f6"], [9, 7, "#f59e0b"]];
     s.ghosts = starts.map(([x, y, color], i) => ({ ...mover(x, y), color, home: [x, y] as [number, number], scared: 0, style: i }));
     s.scare = 0;
     if (full) { s.dots = new Set(); s.dotLife = new Map(); s.pellets = new Set(); MAZE.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === ".") { const key = `${x},${y}`; s.dots.add(key); s.dotLife.set(key, 9 + Math.random() * 18); } if (ch === "o") s.pellets.add(`${x},${y}`); })); }
@@ -459,7 +463,7 @@ export function PacRunGame({ onStart, onFinish }: GameProps) {
             setPhase("over"); setHud({ score: s.score, lives: 0, level: s.level });
             if (s.score > best) { setBest(s.score); writeBest("pacrun", s.score); }
             onFinish?.(Math.min(100, Math.round(s.score / 40)));
-          } else { reset(false); }
+          } else { reset(false); setJailFlash(true); window.setTimeout(() => setJailFlash(false), 1700); }
           break;
         }
       }
@@ -495,6 +499,9 @@ export function PacRunGame({ onStart, onFinish }: GameProps) {
       roadPass(MC * .84, "#2b2f36");   // asphalt
       roadPass(1.2, "rgba(250,204,21,.55)", [4, 5]); // centre line
       c.lineCap = "butt";
+      c.fillStyle = "rgba(5,12,18,.82)"; c.fillRect(8 * MC + 2, 8 * MC + 2, 3 * MC - 4, 3 * MC - 4);
+      c.strokeStyle = "rgba(248,113,113,.8)"; c.lineWidth = 1.5; c.strokeRect(8 * MC + 3, 8 * MC + 3, 3 * MC - 6, 3 * MC - 6);
+      c.fillStyle = "#fecaca"; c.font = "bold 7px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("CBD JAIL", 9.5 * MC, 9.5 * MC);
       if (s) {
         s.dots.forEach(k => { const [x, y] = k.split(",").map(Number); const cx = x * MC + MC / 2, cy = y * MC + MC / 2 + 2; c.fillStyle = ["#f43f5e", "#38bdf8", "#a3e635", "#fb923c"][(x + y) % 4]; c.fillRect(cx - 2, cy - .5, 4, 5); c.fillStyle = "#fcd9b6"; c.beginPath(); c.arc(cx, cy - 2.6, 2.1, 0, 7); c.fill(); });
         s.pellets.forEach(k => { const [x, y] = k.split(",").map(Number); c.font = `${13 + Math.sin(t * 8)}px system-ui`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("🧍", x * MC + MC / 2, y * MC + MC / 2 + 2); c.textBaseline = "alphabetic"; });
@@ -529,6 +536,7 @@ export function PacRunGame({ onStart, onFinish }: GameProps) {
       onPointerDown={event => { touch.current = { x: event.clientX, y: event.clientY }; }}
       onPointerUp={event => { const t = touch.current; touch.current = null; if (!t) return; const dx = event.clientX - t.x, dy = event.clientY - t.y; if (Math.max(Math.abs(dx), Math.abs(dy)) < 16) return; steer(Math.abs(dx) > Math.abs(dy) ? [dx > 0 ? 1 : -1, 0] : [0, dy > 0 ? 1 : -1]); }}>
       <canvas ref={canvas} className="ng-canvas" />
+      {jailFlash && phase === "run" && <div className="pac-jail-note">Police caught you · CBD jail · life lost</div>}
       {phase !== "run" && <div className="ng-card">
         <b>{phase === "over" ? "Caught by the cops" : "Matatu Pac-Run"}</b>
         {phase === "over" ? <p>You were caught and taken to the CBD police station. One of your 3 lives is gone. Score: <b>{hud.score}</b>.</p> : <p>Follow the Nairobi route loop to CBD. Pick up passengers before they leave, dodge police and traffic. The central square is the CBD police station.</p>}
