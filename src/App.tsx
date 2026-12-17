@@ -106,7 +106,7 @@ function Loader() {
   if (done) return null;
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 20000, background: "var(--ink)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", opacity: fade ? 0 : 1, transition: "opacity .6s" }}>
-      <div className="ld-logo"><Logo3 height={120} play slow={2.2} start={0.5} /></div>
+      <div className="ld-logo"><Logo3 height={120} play slow={1.3} start={0.4} /></div>
       <div style={{ width: 170, height: 3, background: "var(--glass2)", borderRadius: 99, marginTop: "1.4rem", overflow: "hidden" }}>
         <div className="ld-bar" />
       </div>

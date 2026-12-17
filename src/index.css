@@ -685,72 +685,6 @@ html, body, #root, .bottom-nav, .bn, .page-tabs, .page-tabs *, .top-bar, header,
 .mx-key:disabled { opacity: .85; }
 @media (max-width: 360px) { .mx-key { height: 44px; } }
 
-/* Matatu wallet refresh: framed edge-to-edge dashboard, instrument glass and a tactile grille keypad. */
-.mx-screen {
-  padding: calc(48px + env(safe-area-inset-top)) 4px calc(12px + env(safe-area-inset-bottom));
-  background: radial-gradient(ellipse at 50% 38%, #092016 0, #04090a 52%, #020304 100%);
-}
-.mx-cab {
-  width: min(94vw, 390px);
-  padding: 22px 9px 11px;
-  border: 2px solid #14e87a;
-  border-radius: 38px 38px 28px 28px;
-  background: linear-gradient(180deg, #07130d 0%, #030608 48%, #080b0d 100%);
-  box-shadow: 0 0 0 3px #16a34a24, 0 0 32px #16e07833, inset 0 0 28px #16a34a12;
-}
-.mx-cab::before { inset: 5px; border: 1px solid #f59e0b99; border-radius: 33px 33px 24px 24px; }
-.mx-top { grid-template-columns: 44px minmax(0,1fr) 44px; gap: 6px; }
-.mx-windscreen.mw-windscreen {
-  min-width: 0;
-  min-height: 204px;
-  padding: 9px 8px 8px;
-  border: 2px solid #18e879;
-  border-radius: 15px 15px 6px 6px;
-  background: linear-gradient(145deg, #07130f, #020508 68%);
-  box-shadow: inset 0 0 18px #17dd7224, 0 0 12px #17dd7230;
-}
-.mx-windscreen .mw-wscontent { min-height: 180px; }
-.mx-ws-trim { display:flex; justify-content:space-between; align-items:center; gap:12px; height:8px; margin:0 1px 7px; }
-.mx-ws-trim i { display:block; height:2px; flex:1; border-radius:99px; background:#ef4444; box-shadow:0 0 7px #ef4444aa; }
-.mx-ws-trim i:nth-child(2) { background:#22c55e; box-shadow:0 0 8px #22c55e; }
-.mx-ws-trim i:nth-child(3) { background:#f59e0b; box-shadow:0 0 7px #f59e0baa; }
-.mx-mirror { border-radius:22px; border-color:#12d983; color:#6ee7b7; box-shadow:0 0 12px #10b98144,inset 0 0 12px #10b98118; }
-.mx-mirror-r { border-color:#f59e0b; color:#fcd34d; box-shadow:0 0 12px #f59e0b44,inset 0 0 12px #f59e0b18; }
-.mx-mirror small { font-size:.5rem; }
-.mx-lights { grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px 2px; margin:10px 0 9px; }
-.mx-lights .mx-light:nth-child(n+6) { transform:translateX(0); }
-.mx-light { gap:3px; }
-.mx-lens { width:36px; height:36px; border:2px solid var(--c); box-shadow:0 0 0 2px #08100d,0 0 12px color-mix(in srgb,var(--c) 65%,transparent),inset 0 -5px 8px #0009; }
-.mx-light small { font-size:.48rem; }
-.mx-grille {
-  width:88%;
-  margin:0 auto;
-  padding:25px 14px 11px;
-  clip-path:polygon(6% 0,94% 0,100% 100%,0 100%);
-  background:linear-gradient(90deg,#14e87a,#38bdf8 34%,#ef4444 67%,#f59e0b);
-  box-shadow:0 0 14px #18e87933;
-}
-.mx-grille::before {
-  inset:2px;
-  background-color:#05090b;
-  background-image:linear-gradient(45deg,#22c55e22 1px,transparent 1px),linear-gradient(-45deg,#38bdf822 1px,transparent 1px);
-  background-size:13px 13px;
-}
-.mx-keys { gap:6px; }
-.mx-key { height:46px; border-radius:7px; border-width:1.5px; background:linear-gradient(155deg,#24313a,#080d12 75%); }
-.mx-key.k0 { --kc:#38bdf8; } .mx-key.k1 { --kc:#ef4444; } .mx-key.k2 { --kc:#f59e0b; }
-.mx-key em { font-size:1.16rem; }
-.mx-badge3 { width:25px; height:25px; top:1px; font-size:.8rem; }
-.mx-plate { width:84%; margin:10px auto 8px; border-color:#f59e0b; box-shadow:0 0 12px #f59e0b2c; }
-.mx-bumper { width:86%; margin:0 auto; }
-@media (max-width:360px) {
-  .mx-screen { padding-top:calc(46px + env(safe-area-inset-top)); }
-  .mx-cab { width:96vw; padding-left:6px; padding-right:6px; }
-  .mx-top { grid-template-columns:38px minmax(0,1fr) 38px; gap:4px; }
-  .mx-vt { font-size:.52rem; }
-  .mx-grille { width:92%; padding-left:10px; padding-right:10px; }
-}
-
 /* Ma3 wordmark: the three 3s drop in one after another */
 .wm-3-play, .wm-out { animation-fill-mode: both; animation-timing-function: cubic-bezier(.2,.8,.3,1); }
 .wm-3-play { animation-name: wm-drop; transform-box: fill-box; }
@@ -759,3 +693,349 @@ html, body, #root, .bottom-nav, .bn, .page-tabs, .page-tabs *, .top-bar, header,
 @keyframes wm-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .wm-3-play, .wm-out { animation-duration: .01s !important; animation-delay: 0s !important; } }
 
+/* ── Wallet: exact matatu line-art layout from the reference design ── */
+    .mw-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 1500;
+      background: #000;
+      animation: mw-pop .38s cubic-bezier(.2,.9,.3,1.15);
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+    }
+    .mw-stage {
+      position: relative;
+      width: min(96vw, calc(92dvh * 0.4875));
+      aspect-ratio: 390 / 800;
+      background: #000;
+    }
+    .mw-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      filter: drop-shadow(0 0 2px rgba(217,119,6,.3));
+    }
+    .mw-svg .l-r, .mw-svg .l-a, .mw-svg .l-g, .mw-svg .l-ink {
+      fill: none;
+      stroke-width: 1.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .mw-svg .l-r { stroke: #dc2626; }
+    .mw-svg .l-a { stroke: #d97706; }
+    .mw-svg .l-g { stroke: #16a34a; }
+    .mw-svg .l-ink { stroke: #e9f4f2; }
+    @keyframes mw-chase { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+    @keyframes spin3 { to { transform: rotate(360deg); } }
+    @keyframes mw-drl { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+    @keyframes mw-pop { from { opacity: 0; transform: scale(.9); } to { opacity: 1; transform: scale(1); } }
+    @keyframes mw-ring { from { transform: scale(.4); opacity: 1; } to { transform: scale(1.1); opacity: 0; } }
+    @keyframes mw-spin3d {
+      from { transform: translate(-50%, -50%) perspective(300px) rotateY(0); }
+      to { transform: translate(-50%, -50%) perspective(300px) rotateY(360deg); }
+    }
+    @keyframes mw-alert { 0%, 100% { opacity: 1; } 50% { opacity: .2; } }
+    @keyframes mw-strip {
+      0%, 100% { stroke-width: 2.4; opacity: 1; }
+      50% { stroke-width: 4.2; opacity: .55; }
+    }
+    @keyframes mw-mask-out {
+      from { -webkit-mask-position: 100% 0; mask-position: 100% 0; }
+      to { -webkit-mask-position: 0% 0; mask-position: 0% 0; }
+    }
+    @keyframes mw-mask-in {
+      from { -webkit-mask-position: 0% 0; mask-position: 0% 0; }
+      to { -webkit-mask-position: 100% 0; mask-position: 100% 0; }
+    }
+    @keyframes mw-wipe-fwd {
+      from { transform: rotate(-80deg); opacity: 1; }
+      to { transform: rotate(80deg); opacity: 1; }
+    }
+    @keyframes mw-wipe-back {
+      from { transform: rotate(80deg); opacity: 1; }
+      to { transform: rotate(-80deg); opacity: 0; }
+    }
+    .mw-led { animation: mw-chase 1.5s ease-in-out infinite; }
+    .mw-svg.busy .mw-led { animation-duration: .45s; }
+    .mw-svg .l-g.mw-led { color: var(--go); }
+    .mw-svg .l-a.mw-led { color: var(--ready); }
+    .mw-svg .l-r.mw-led { color: var(--stop); }
+    .mw-svg.ok .mw-led {
+      fill: currentColor;
+      animation: mw-alert .3s ease-in-out 7;
+      filter: drop-shadow(0 0 6px currentColor);
+    }
+    .mw-svg.fail .mw-led {
+      fill: var(--stop);
+      stroke: var(--stop);
+      animation: mw-alert .22s ease-in-out 9;
+      filter: drop-shadow(0 0 6px var(--stop));
+    }
+    .mw-svg.ok .mw-body, .mw-svg.ok .l-g {
+      animation: mw-strip .3s ease-in-out 7;
+      filter: drop-shadow(0 0 7px var(--go));
+    }
+    .mw-svg.fail .mw-body, .mw-svg.fail .l-g {
+      stroke: var(--stop);
+      animation: mw-strip .22s ease-in-out 9;
+      filter: drop-shadow(0 0 7px var(--stop));
+    }
+    .mw-windscreen {
+      position: absolute;
+      left: 12.05%;
+      top: 15%;
+      width: 75.9%;
+      height: 28.25%;
+      padding: 1.2% 3.4%;
+      color: #e9f4f2;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      z-index: 2;
+    }
+    .mw-wscontent {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      -webkit-mask-image: linear-gradient(100deg, transparent 0 45%, #000 55% 100%);
+      mask-image: linear-gradient(100deg, transparent 0 45%, #000 55% 100%);
+      -webkit-mask-size: 300% 100%;
+      mask-size: 300% 100%;
+      -webkit-mask-position: 100% 0;
+      mask-position: 100% 0;
+    }
+    .mw-wscontent.wipe-out { animation: mw-mask-out .6s ease-in-out forwards; }
+    .mw-wscontent.wipe-in { animation: mw-mask-in .48s ease-in-out forwards; }
+    .mw-wiper {
+      position: absolute;
+      left: 50%;
+      bottom: -2px;
+      width: 4px;
+      height: 108%;
+      margin-left: -2px;
+      border-radius: 3px;
+      background: linear-gradient(var(--ready), rgba(217,119,6,.15));
+      box-shadow: 0 0 10px rgba(217,119,6,.7);
+      transform-origin: 50% 100%;
+      transform: rotate(-80deg);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .mw-wiper.out { animation: mw-wipe-fwd .6s ease-in-out forwards; }
+    .mw-wiper.in { animation: mw-wipe-back .48s ease-in-out forwards; }
+    .mw-yn {
+      position: absolute;
+      left: 12.05%;
+      width: 75.9%;
+      top: 36.4%;
+      height: 5.4%;
+      display: flex;
+      justify-content: space-between;
+      padding: 0 3.4%;
+      z-index: 4;
+      pointer-events: none;
+    }
+    .mw-yn button {
+      pointer-events: auto;
+      min-width: 31%;
+      border-radius: 99px;
+      font: 900 .72rem var(--font-mono);
+      letter-spacing: .08em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      background: rgba(7,7,13,.88);
+    }
+    .mw-yes {
+      color: #86efac;
+      border: 2px solid var(--go);
+      box-shadow: 0 0 12px rgba(22,163,74,.55);
+    }
+    .mw-no {
+      color: #fca5a5;
+      border: 2px solid var(--stop);
+      box-shadow: 0 0 12px rgba(220,38,38,.45);
+    }
+    .mw-yn button:active { transform: scale(.94); }
+    /* Dashboard buttons — strictly inside the matatu cab frame, scrollable via headlights */
+    .mw-dash {
+      position: absolute;
+      left: 15.8%;
+      top: 45.2%;
+      width: 68.4%;
+      height: 4.4%;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 0 2px;
+      overflow-x: auto;
+      scroll-behavior: smooth;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 6%, #000 94%, transparent 100%);
+      mask-image: linear-gradient(90deg, transparent 0%, #000 6%, #000 94%, transparent 100%);
+      z-index: 3;
+    }
+    .mw-dash::-webkit-scrollbar { display: none; }
+    .mw-dbtn {
+      flex: 0 0 auto;
+      height: 88%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 99px;
+      background: rgba(7, 7, 13, 0.92);
+      border: 1.5px solid;
+      cursor: pointer;
+      padding: 0 9px;
+      font: 800 .5rem var(--font-mono);
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      transition: background .15s ease, box-shadow .15s ease, transform .1s ease;
+    }
+    .mw-dbtn span {
+      font-size: .48rem;
+      line-height: 1;
+      text-align: center;
+    }
+    .mw-dbtn:active { transform: scale(.94); }
+    .mw-dbtn-g { color: #86efac; border-color: var(--go); }
+    .mw-dbtn-r { color: #fca5a5; border-color: var(--stop); }
+    .mw-dbtn-a { color: #fde68a; border-color: var(--ready); }
+    .mw-dbtn.on {
+      background: rgba(217,119,6,.24);
+      box-shadow: 0 0 10px currentColor;
+    }
+    /* Headlight scroll buttons */
+    .mw-hl {
+      position: absolute;
+      top: 51.4%;
+      width: 20.5%;
+      height: 4.8%;
+      border: 0;
+      background: transparent;
+      color: var(--ready);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      z-index: 4;
+      border-radius: 99px;
+      transition: filter .15s ease, transform .1s ease;
+    }
+    .mw-hl-l { left: 13.5%; }
+    .mw-hl-r { right: 13.5%; }
+    .mw-hl span {
+      display: grid;
+      place-items: center;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: rgba(7, 7, 13, 0.85);
+      border: 1px solid rgba(217, 119, 6, 0.55);
+      color: #fde68a;
+      font-size: .5rem;
+      box-shadow: 0 0 8px rgba(217, 119, 6, 0.45);
+    }
+    .mw-hl:active { transform: scale(.92); }
+    .mw-hl:active span {
+      background: rgba(217, 119, 6, 0.35);
+      box-shadow: 0 0 14px #fde68a;
+    }
+    /* Grille dial pad — integrated directly into the 3x4 radiator cells */
+    .mw-keys2 {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 3;
+    }
+    .mw-k {
+      position: absolute;
+      pointer-events: auto;
+      background: radial-gradient(circle at 50% 50%, rgba(7, 7, 13, 0.65) 0%, transparent 78%);
+      border: 0;
+      color: #f8fafc;
+      font: 800 1.08rem var(--font-mono);
+      cursor: pointer;
+      padding: 0;
+      display: grid;
+      place-items: center;
+      text-shadow: 0 0 10px rgba(251, 191, 36, 0.55), 0 1px 2px #000;
+      transition: background .12s ease, color .12s ease, transform .08s ease;
+    }
+    .mw-k:disabled { opacity: .45; cursor: default; }
+    .mw-k:not(:disabled):hover {
+      background: radial-gradient(circle at 50% 50%, rgba(22, 163, 74, 0.2) 0%, transparent 76%);
+    }
+    .mw-k:not(:disabled):active {
+      background: radial-gradient(circle at 50% 50%, rgba(22, 163, 74, 0.42) 0%, transparent 78%);
+      color: #86efac;
+      transform: scale(.95);
+    }
+    .mw-k em {
+      position: relative;
+      font-style: normal;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      gap: 2px;
+    }
+    .mw-k small {
+      font: 700 .38rem var(--font-mono);
+      letter-spacing: .14em;
+      color: #fbbf24;
+      opacity: .9;
+      text-shadow: 0 0 6px rgba(217, 119, 6, 0.6);
+    }
+    /* Number plate main action */
+    .mw-plate {
+      position: absolute;
+      left: 13.85%;
+      top: 85.25%;
+      width: 72.3%;
+      height: 5.6%;
+      border-radius: 6px;
+      border: 0;
+      background: transparent;
+      color: var(--ready);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.1;
+    }
+    .mw-plate small { font-size: .42rem; letter-spacing: .2em; }
+    .mw-plate b { font: 800 .64rem var(--font-mono); letter-spacing: .04em; }
+    .mw-plate:disabled { opacity: .7; cursor: default; }
+    .mw-plate:not(:disabled):active { background: rgba(217,119,6,.15); }
+    /* Spinning 3 emblem — centered cleanly between headlights */
+    .mw-three {
+      position: absolute;
+      left: 50%;
+      top: 53.7%;
+      width: 9.2%;
+      aspect-ratio: 1;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: #000;
+      border: 2px solid var(--stop);
+      box-shadow: inset 0 0 0 3px #000, inset 0 0 0 4.5px var(--ready), 0 0 12px rgba(220, 38, 38, 0.4);
+      color: var(--ready);
+      font: 900 1.05rem var(--font-display);
+      z-index: 4;
+      pointer-events: none;
+    }
+    .mw-three.spin { animation: mw-spin3d .55s ease-in-out; }
+.mw-windscreen .mx-topup { gap: 3px; }
+.mw-windscreen .mx-amt b { font-size: 1.1rem; }

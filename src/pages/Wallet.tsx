@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { toast } from "sonner";
-import { ArrowDownLeft, Check, ArrowUpRight, ChevronLeft, Delete, Download, Gauge, History, Landmark, Loader2, QrCode, Route as RouteIcon, Smartphone, Wallet as WalletIcon } from "lucide-react";
+import { ArrowDownLeft, Check, ArrowUpRight, ChevronLeft, Delete, Download, Landmark, Loader2, Smartphone } from "lucide-react";
 import { useWallet } from "@/lib/wallet";
 import { normaliseKenyanPhone, requestStkPush } from "@/lib/mpesa";
 import { APP_MODE } from "@/lib/appMode";
 import { supabase } from "@/lib/supabase";
+import WalletSvg from "@/components/WalletSvg";
 import { topRoute, useNickname } from "@/lib/account";
 
 type Panel = "home" | "load" | "statement" | "gauge" | "tap" | "stage" | "till" | "send" | "paybill" | "airtime" | "withdraw" | "sacco";
@@ -223,23 +224,17 @@ export default function WalletPage() {
     return { top: "KDG · 111M · NAIROBI", text: "LOAD WALLET", act: () => go("load"), off: false };
   })();
 
-  const LIGHTS: [Panel, string, typeof Download][] = [["load", "Deposit", Download], ["send", "Send", ArrowUpRight], ["paybill", "Pay bill", Landmark], ["till", "Till/QR", QrCode], ["airtime", "Airtime", Smartphone], ["withdraw", "Withdraw", ArrowDownLeft], ["tap", "Tap pay", WalletIcon], ["stage", "Stage", RouteIcon], ["sacco", "SACCO", Landmark]];
-  const lastTx = history[0];
+  const DASH: [Panel, string][] = [["load", "Deposit"], ["send", "Send"], ["paybill", "Pay bill"], ["till", "Till/QR"], ["airtime", "Airtime"], ["withdraw", "Withdraw"], ["tap", "Tap pay"], ["stage", "Stage"], ["statement", "Past trips"], ["gauge", "Limits"], ["sacco", "SACCO"]];
+  const dashRef = useRef<HTMLDivElement>(null);
+  const scrollDash = (d: number) => dashRef.current?.scrollBy({ left: d * 140, behavior: "smooth" });
+  const svgCls = `${alertKind}${busy || stage === "waiting" ? " busy" : ""}`.trim();
   return (
-    <div className="mw-screen mx-screen">
+    <div className="mw-screen">
       <button className="mw-back" onClick={back} aria-label="Back"><ChevronLeft size={18} /></button>
       <span className="mw-badge">{fav ? fav.code : APP_MODE.realPayments ? "LIVE" : "R-111"}</span>
-      <div className={`mx-cab${alertKind ? " " + alertKind : ""}${busy || stage === "waiting" ? " busy" : ""}`}>
-        <div className="mx-roof" aria-hidden="true">{["g", "a", "r", "g", "a", "r", "g"].map((c, i) => <i key={i} className={`mx-led ${c}`} style={{ animationDelay: `${i * 0.12}s` }} />)}</div>
-        <div className="mx-top">
-          <button type="button" className={`mx-mirror mx-mirror-l${panel === "statement" ? " on" : ""}`} onClick={() => needDemo("statement")} aria-label="Past trips: check your statement">
-            <span className="mx-glass-scan" aria-hidden="true" />
-            <History size={17} />
-            <b className="mx-vt">Past trips</b>
-            <small>{lastTx ? `${lastTx.amount >= 0 ? "+" : "−"}${Math.abs(lastTx.amount)}` : "none"}</small>
-          </button>
-          <div className="mx-windscreen mw-windscreen">
-            <div className="mx-ws-trim" aria-hidden="true"><i /><i /><i /></div>
+      <div className="mw-stage">
+        <WalletSvg cls={svgCls} />
+        <div className="mw-windscreen">
             <div className={`mw-wscontent ${phase === "out" ? "wipe-out" : phase === "in" ? "wipe-in" : ""}`}>
             {shown !== "home" && (
               <div className="mw-ws-top">
@@ -343,48 +338,42 @@ export default function WalletPage() {
               </div>
             )}
           </div>
-            {showYesNo && (
-              <div className="mw-yn" role="group" aria-label="Confirm or cancel">
-                <button type="button" className="mw-yes" onClick={yes}><Check size={13} /> YES</button>
-                <button type="button" className="mw-no" onClick={() => go("home")}>NO</button>
-              </div>
-            )}
-            <div className={`mw-wiper ${phase}`} aria-hidden="true" />
-          </div>
-          <button type="button" className={`mx-mirror mx-mirror-r${panel === "gauge" ? " on" : ""}`} onClick={() => needDemo("gauge")} aria-label="Gauge and limits: check your balance level">
-            <span className="mx-glass-scan" aria-hidden="true" />
-            <Gauge size={17} />
-            <b className="mx-vt">Gauge · limits</b>
-            <small>≈{rides} rides</small>
-          </button>
+          {showYesNo && (
+            <div className="mw-yn" role="group" aria-label="Confirm or cancel">
+              <button type="button" className="mw-yes" onClick={yes}><Check size={13} /> YES</button>
+              <button type="button" className="mw-no" onClick={() => go("home")}>NO</button>
+            </div>
+          )}
+          <div className={`mw-wiper ${phase}`} aria-hidden="true" />
         </div>
 
-        <div className="mx-lights" role="toolbar" aria-label="Wallet actions">
-          {LIGHTS.map(([k, t, Icon], i) => (
-            <button key={k} type="button" className={`mx-light t${i % 3}${panel === k ? " on" : ""}`} onClick={() => needDemo(k)} aria-pressed={panel === k}>
-              <span className="mx-lens"><Icon size={19} strokeWidth={2.4} /></span>
-              <small>{t}</small>
-            </button>
+        <div className="mw-dash" ref={dashRef} role="toolbar" aria-label="Wallet actions">
+          {DASH.map(([k, t], i) => (
+            <button key={k} type="button" className={`mw-dbtn mw-dbtn-${["g", "r", "a"][i % 3]}${panel === k ? " on" : ""}`} onClick={() => needDemo(k)} aria-pressed={panel === k}><span>{t}</span></button>
           ))}
         </div>
+        <button type="button" className="mw-hl mw-hl-l" onClick={() => scrollDash(-1)} aria-label="Previous action"><span>◀</span></button>
+        <button type="button" className="mw-hl mw-hl-r" onClick={() => scrollDash(1)} aria-label="Next action"><span>▶</span></button>
 
-        <div className="mx-grille" role="group" aria-label="Dial pad">
-          <span className="mx-badge3" aria-hidden="true" key={spin}>3</span>
-          <div className="mx-keys">
-            {KEYS.map((k, i) => (
-              <button key={k} type="button" className={`mx-key k${i % 3}`} aria-label={k === "back" ? "Delete" : k} onClick={() => press(k)} disabled={!padOn}>
-                <em>{k === "back" ? <Delete size={20} /> : k}{KEY_LETTERS[k] ? <small>{KEY_LETTERS[k]}</small> : null}</em>
+        <div className="mw-keys2" role="group" aria-label="Dial pad">
+          {KEYS.map((k, i) => {
+            const r = Math.floor(i / 3), c = i % 3;
+            const y0 = [479, 525, 571, 617][r], y1 = [525, 571, 617, 659][r];
+            const t = ((y0 + y1) / 2 - 479) / 180, L = 72 - 20 * t, R = 318 + 20 * t, w = (R - L) / 3;
+            const style = { left: `${(L + c * w + 2) / 3.9}%`, top: `${(y0 + 2) / 8}%`, width: `${(w - 4) / 3.9}%`, height: `${(y1 - y0 - 4) / 8}%` };
+            return (
+              <button key={k} type="button" className="mw-k" style={style} aria-label={k === "back" ? "Delete" : k} onClick={() => press(k)} disabled={!padOn}>
+                <em>{k === "back" ? <Delete size={16} /> : k}{KEY_LETTERS[k] ? <small>{KEY_LETTERS[k]}</small> : null}</em>
               </button>
-            ))}
-          </div>
+            );
+          })}
         </div>
 
-        <button className="mx-plate" onClick={plate.act} disabled={plate.off} aria-label={plate.text}>
-          <small>{plate.top}</small><b><i className="dot g" />{plate.text}<i className="dot r" /></b>
+        <button className="mw-plate" onClick={plate.act} disabled={plate.off} aria-label={plate.text}>
+          <small>{plate.top}</small><b>{plate.text}</b>
         </button>
-        <div className="mx-bumper" aria-hidden="true"><i className="r" /><i /><i className="a" /><i /><i className="g" /><i /><i className="r" /></div>
+        <span className={`mw-three${spin ? " spin" : ""}`} key={spin} aria-hidden="true">3</span>
       </div>
     </div>
   );
 }
-
