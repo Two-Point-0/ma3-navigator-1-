@@ -65,7 +65,7 @@ export default function PlacePicker({ text, onText, onPlace, placeholder, color,
           {...(pageSearch ? { "data-page-search": true } : {})}
           onChange={event => onText(event.target.value)} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 160)} />
         {open && (results.length > 0 || searching) && (
-          <div style={{ position: "absolute", top: "100%", left: 0, right: 0, marginTop: 3, background: "#0c0c18", border: "1px solid var(--border2)", borderRadius: 11, overflow: "hidden", zIndex: 100, maxHeight: 220, overflowY: "auto" }}>
+          <div style={{ position: "relative", marginTop: 4, background: "#0c0c18", border: "1px solid var(--border2)", borderRadius: 11, overflow: "hidden", maxHeight: 200, overflowY: "auto" }}>
             {results.map(place => (
               <button key={place.id} type="button" onMouseDown={event => event.preventDefault()} onClick={() => { onPlace(place); setOpen(false); }}
                 style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", textAlign: "left", padding: "8px 12px", fontSize: ".72rem", color: "var(--white)", background: "transparent", border: "none", cursor: "pointer", borderBottom: "1px solid var(--border)" }}>

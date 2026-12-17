@@ -114,3 +114,12 @@
 .lu-seat.turn { box-shadow: 0 0 16px currentColor; }
 .lu-board { filter: drop-shadow(0 14px 28px #000a); }
 .dice-hint { animation: srPulse .8s infinite alternate; }
+
+/* Ludo: four equal player cards, two above the board and two below, so both sides look the same */
+.lu-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lu-card { display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 10px; border-radius: 12px; min-width: 0; }
+.lu-empty { visibility: hidden; }
+.lu-dot { width: 16px; height: 16px; border-radius: 50%; flex: 0 0 auto; box-shadow: inset 0 -3px 5px rgba(0,0,0,.35), inset 0 2px 3px rgba(255,255,255,.5); }
+.lu-name { display: grid; min-width: 0; line-height: 1.15; }
+.lu-name b { font-size: .66rem; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lu-name small { font-size: .56rem; color: var(--muted2); }

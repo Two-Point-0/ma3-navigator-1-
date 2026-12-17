@@ -554,10 +554,36 @@ export function PacRunGame({ onStart, onFinish }: GameProps) {
 }
 
 /* ═════════════ 4. Mandazi Crush (match-3 with animal eggs: Mayai Gonga) ═════════════ */
-const SNACKS = [
-  { e: "🐣", egg: "🥚", a: "#fff4d6", b: "#b8894b" }, { e: "🦆", egg: "🥚", a: "#c8e8f2", b: "#668b9a" }, { e: "🐊", egg: "🥚", a: "#d6e5bd", b: "#758858" },
-  { e: "🦃", egg: "🥚", a: "#d9bc91", b: "#805333" }, { e: "🐢", egg: "🥚", a: "#d8d5b0", b: "#7c8662" }, { e: "🦎", egg: "🥚", a: "#ded0e9", b: "#8d70a1" },
+type Species = { e: string; name: string; base: string; hi: string; lo: string; spot: string; spots: number; bumpy?: boolean; round?: boolean };
+const SNACKS: Species[] = [
+  { e: "🐔", name: "chicken", base: "#f6e7cf", hi: "#fffaf0", lo: "#c9a679", spot: "#b98b5a", spots: 5 },
+  { e: "🦆", name: "duck", base: "#bfe3df", hi: "#eafaf7", lo: "#6aa59f", spot: "#7fb9b2", spots: 3 },
+  { e: "🐊", name: "crocodile", base: "#ece8dc", hi: "#fffdf6", lo: "#a9a48e", spot: "#cfc9b4", spots: 14, bumpy: true },
+  { e: "🦃", name: "turkey", base: "#e7d2b0", hi: "#faf0dc", lo: "#a47c4c", spot: "#7a4a24", spots: 13 },
+  { e: "🐢", name: "turtle", base: "#fbfaf3", hi: "#ffffff", lo: "#c9c7b6", spot: "#e3e0cf", spots: 0, round: true },
+  { e: "🦖", name: "dinosaur", base: "#a9c48a", hi: "#d5e8b8", lo: "#5f7c47", spot: "#46602f", spots: 10 },
 ];
+const seeded = (n: number) => { let x = (n + 1) * 9301 + 49297; return () => { x = (x * 9301 + 49297) % 233280; return x / 233280; }; };
+/** A real-looking egg: shaded shell, the right speckles for each animal. */
+function Egg({ t }: { t: number }) {
+  const sp = SNACKS[t], rnd = seeded(t * 7 + 3), id = `eg${t}`;
+  const w = sp.round ? 44 : 38;
+  const path = `M50 ${sp.round ? 10 : 6} C${50 + w} ${sp.round ? 10 : 6} ${50 + w + 4} 78 50 94 C${50 - w - 4} 78 ${50 - w} ${sp.round ? 10 : 6} 50 ${sp.round ? 10 : 6}Z`;
+  return <svg viewBox="0 0 100 100" className="egg-svg" aria-hidden="true">
+    <defs>
+      <radialGradient id={id} cx=".36" cy=".28" r=".85"><stop offset="0" stopColor={sp.hi} /><stop offset=".55" stopColor={sp.base} /><stop offset="1" stopColor={sp.lo} /></radialGradient>
+      <clipPath id={`${id}c`}><path d={path} /></clipPath>
+    </defs>
+    <ellipse cx="52" cy="96" rx="26" ry="4" fill="rgba(0,0,0,.35)" />
+    <path d={path} fill={`url(#${id})`} />
+    <g clipPath={`url(#${id}c)`}>
+      {Array.from({ length: sp.spots }).map((_, i) => { const x = 28 + rnd() * 44, y = 18 + rnd() * 66, r = sp.bumpy ? 2.2 + rnd() * 2.2 : 1 + rnd() * 2.6; return <ellipse key={i} cx={x} cy={y} rx={r} ry={r * (sp.bumpy ? .8 : 1.2)} fill={sp.spot} opacity={sp.bumpy ? .55 : .75} />; })}
+      {t === 1 && <path d="M30 60 C45 50 60 70 72 58" stroke="#8fc9c1" strokeWidth="2" fill="none" opacity=".5" />}
+      {t === 5 && <path d="M32 40 C44 34 56 48 70 38 M30 64 C44 58 58 72 72 62" stroke="#3f5a2b" strokeWidth="3" fill="none" opacity=".45" />}
+    </g>
+    <ellipse cx="38" cy="26" rx="7" ry="11" fill="#fff" opacity=".6" transform="rotate(-18 38 26)" />
+  </svg>;
+}
 const N = 8, MOVES = 25;
 type Tile = { id: number; t: number; drop: number; gone?: boolean } | null;
 let tileId = 1;
@@ -604,7 +630,7 @@ export function SnackCrushGame({ onStart, onFinish }: GameProps) {
       chain++; setCombo(chain);
       b = b.map((t, i) => hit.has(i) && t ? { ...t, gone: true } : t); setBoard(b); buzz(chain > 1 ? [15, 10, 25] : 12);
       scoreRef.current += hit.size * 10 * chain; setScore(scoreRef.current);
-      await wait(280);
+      await wait(520);
       const next: Tile[] = Array(N * N).fill(null);
       for (let x = 0; x < N; x++) {
         const col: Tile[] = []; for (let y = N - 1; y >= 0; y--) { const t = b[y * N + x]; if (t && !t.gone) col.push(t); }
@@ -644,9 +670,9 @@ export function SnackCrushGame({ onStart, onFinish }: GameProps) {
   return <div className="gx-wrap ng-wrap">
     <Hud items={[{ label: "Level", value: level }, { label: "Score", value: score }, { label: "Moves", value: moves }, { label: "Goal", value: level * 300 }]} />
     <div className="sc-board" style={{ width: "min(100%, calc(100dvh - 270px))" }}>
-      {board.map((tile, i) => tile && <button key={tile.id} type="button" aria-label={`egg ${SNACKS[tile.t].e}`}
+      {board.map((tile, i) => tile && <button key={tile.id} type="button" aria-label={`${SNACKS[tile.t].name} egg`}
         className={`sc-tile${sel === i ? " sel" : ""}${tile.gone ? " gone" : ""}${tile.drop ? " fall" : ""}${bad.includes(i) ? " bad" : ""}`}
-        style={{ ["--a" as string]: SNACKS[tile.t].a, ["--b" as string]: SNACKS[tile.t].b, ["--drop" as string]: tile.drop, gridColumn: (i % N) + 1, gridRow: Math.floor(i / N) + 1 }}
+        style={{ ["--drop" as string]: tile.drop, gridColumn: (i % N) + 1, gridRow: Math.floor(i / N) + 1 }}
         onPointerDown={event => { drag.current = { i, x: event.clientX, y: event.clientY }; }}
         onPointerUp={event => {
           const d = drag.current; drag.current = null; if (!d || d.i !== i) return;
@@ -654,7 +680,9 @@ export function SnackCrushGame({ onStart, onFinish }: GameProps) {
           if (Math.max(Math.abs(dx), Math.abs(dy)) < 14) { tap(i); return; }
           const target = Math.abs(dx) > Math.abs(dy) ? i + (dx > 0 ? 1 : -1) : i + (dy > 0 ? N : -N);
           if (target >= 0 && target < N * N) void swap(i, target);
-        }}><span>{tile.gone ? SNACKS[tile.t].e : SNACKS[tile.t].egg}</span></button>)}
+        }}>{tile.gone
+          ? <span className="hatch"><span className="half top"><Egg t={tile.t} /></span><span className="half bot"><Egg t={tile.t} /></span><span className="baby">{SNACKS[tile.t].e}</span></span>
+          : <span className="egg-box"><Egg t={tile.t} /></span>}</button>)}
       {phase !== "run" && <div className="ng-card">
         <b>{phase === "over" ? "Out of moves" : score ? `Level ${level} cleared!` : "Mayai Gonga"}</b>
         {phase === "over" ? <p>You scored <b>{score}</b>. Reach {level * 300} points to unlock the next level.</p> : <p>Match 3 textured eggs to crack them open and hatch the animal inside. Each level has its own score goal and 25 moves.</p>}

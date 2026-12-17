@@ -82,7 +82,8 @@ function storeColor(name: string) {
   const known = STORE_COLORS.find(([key]) => name.toLowerCase().includes(key)); if (known) return known[1];
   const hue = [...name].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 0); return `hsl(${hue} 70% 62%)`;
 }
-export default function ListCompare({ userLocation, requestLocation, locating, onResults, onChoose, seed, onSeedUsed }: {
+export default function ListCompare({ userLocation, requestLocation, locating, onResults, onChoose, seed, onSeedUsed, chain: chainProp, onChain }: {
+  chain?: string; onChain?: (value: string) => void;
   onSeedUsed?: () => void;
   seed?: { text: string; tier: Tier; key: number } | null;
   userLocation: Coordinates | null; requestLocation: () => void; locating: boolean;
@@ -98,7 +99,9 @@ export default function ListCompare({ userLocation, requestLocation, locating, o
   const [notFound, setNotFound] = useState<string[]>([]);
   const [excluded, setExcluded] = useState<Set<number>>(new Set());
   const [table, setTable] = useState(false);
-  const [chain, setChain] = useState("all");
+  const [chainOwn, setChainOwn] = useState("all");
+  const chain = chainProp ?? chainOwn;
+  const setChain = (value: string) => { setChainOwn(value); onChain?.(value); };
   const [templates, setTemplates] = useState<BasketTemplate[]>(BASKET_TEMPLATES);
   const [templateQuery, setTemplateQuery] = useState("");
   const [tier, setTier] = useState<Tier>("any");

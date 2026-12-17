@@ -126,6 +126,7 @@ export default function NdaiPage() {
   const [here, setHere] = useState<{ latitude: number; longitude: number } | null>(null);
   const findMe = () => navigator.geolocation?.getCurrentPosition(pos => setHere({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }), () => toast("Allow location to sort by distance"), { enableHighAccuracy: true, timeout: 10000 });
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [ridersOn, setRidersOn] = useState(false);
   const sheet = useSheet("peek");
   const [stage, setStage]     = useState<RideStage>("idle");
   const [rideId, setRideId]   = useState("comfort");
@@ -280,9 +281,9 @@ export default function NdaiPage() {
       <MapLibreView ref={mapRef} center={NAIROBI} zoom={13} height="100%" borderRadius={0}
         onLoad={m => { mapInst.current = m; setMapReady(m); }} />
 
-      {tab === "ride" && sheetOpen && <DemoRidersLayer map={mapReady} />}
+      {ridersOn && tab === "ride" && sheetOpen && <DemoRidersLayer map={mapReady} />}
       <div style={{ position: "absolute", top: 10, left: 10, right: 10, zIndex: 50 }}>
-        <PageTabs title="Ride" TitleIcon={Car} label="Ride sections" active={sheetOpen ? tab : ""} tabs={NDAI_TABS} onChange={value => { if (value !== tab) { setDemoPath(null); } setTab(value as Tab); sheet.setSnap("full"); setSheetOpen(true); }} />
+        <PageTabs title="Ride" TitleIcon={Car} label="Ride sections" active={sheetOpen ? tab : ""} tabs={NDAI_TABS} onChange={value => { if (value !== tab) { setDemoPath(null); } setRidersOn(value === "ride"); setTab(value as Tab); sheet.setSnap("full"); setSheetOpen(true); }} />
       </div>
 
       {/* ══════ NDAI TAB: the same flow as Uber (practice mode) ══════ */}

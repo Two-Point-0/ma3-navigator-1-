@@ -253,9 +253,12 @@ export default function PoolGame({ onStart, onFinish }: { onStart?: () => void; 
     if (!canAim()) return;
     (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
     const t = point(e), cue = balls.current[0], a = aimAng.current;
-    const stickX = cue.x - Math.cos(a) * (R + 5 + (12 + pull.current * 70) * .7 + 42);
-    const stickY = cue.y - Math.sin(a) * (R + 5 + (12 + pull.current * 70) * .7 + 42);
-    if (Math.hypot(t.x - stickX, t.y - stickY) < 24) { cueDrag.current = { x: t.x, y: t.y, angle: a, peak: 0 }; pull.current = 0; return; }
+    // the whole stick (not just its tip) can be grabbed, so a finger easily catches it
+    const near = R + 5 + (12 + pull.current * 70) * .7;
+    const ax = cue.x - Math.cos(a) * near, ay = cue.y - Math.sin(a) * near;
+    const bx = cue.x - Math.cos(a) * (near + 150), by = cue.y - Math.sin(a) * (near + 150);
+    const vx = bx - ax, vy = by - ay, tt = Math.max(0, Math.min(1, ((t.x - ax) * vx + (t.y - ay) * vy) / (vx * vx + vy * vy)));
+    if (Math.hypot(t.x - (ax + vx * tt), t.y - (ay + vy * tt)) < 40) { cueDrag.current = { x: t.x, y: t.y, angle: a, peak: 0 }; pull.current = 0; return; }
     aimAt(e);
   };
   const move = (e: React.PointerEvent) => {
